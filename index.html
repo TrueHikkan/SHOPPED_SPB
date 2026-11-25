@@ -1,201 +1,129 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="ru">
 <head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta charset="UTF-8">
+  <meta
+    name="viewport"
+    content="width=device-width,initial-scale=1,viewport-fit=cover"
+  >
   <title>SHOPPED_SPB</title>
 
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-
   <script src="https://telegram.org/js/telegram-web-app.js"></script>
-  <link rel="stylesheet" href="styles.css" />
+  <link rel="stylesheet" href="/styles.css">
 </head>
-<body>
 
-  <header class="header" id="header">
-    <h1 id="shopTitle">🛍️ SHOPPED_SPB</h1>
-    <p id="userGreeting" class="greeting"></p>
+<body>
+  <header id="header">
+    <h1>🛍️ SHOPPED_SPB</h1>
+    <p id="greeting"></p>
   </header>
 
-  <main id="app">
+  <main>
+    <section id="catalogView"></section>
 
-    <section id="catalogView" class="view">
-      <div id="categories" class="categories"></div>
+    <section id="categoryView" class="hidden">
+      <button id="categoryBack">← Меню</button>
+      <h2 id="categoryTitle"></h2>
+      <div id="products"></div>
     </section>
 
-    <section id="categoryView" class="view hidden">
-      <button id="categoryBack" class="back-btn" type="button" aria-label="Назад">
-        <span class="back-icon">←</span>
-        <span class="back-text">Меню</span>
-      </button>
-      <h2 id="categoryTitle" class="category-title"></h2>
-      <div id="categoryProducts" class="products"></div>
-    </section>
+    <section id="cartView" class="hidden">
+      <h2>Корзина</h2>
+      <div id="cartItems"></div>
 
-    <section id="cartView" class="view hidden">
-      <div id="cartItems" class="cart-items"></div>
       <div id="cartEmpty" class="empty hidden">
-        <div class="empty-icon">🛒</div>
+        🛒
         <p>Корзина пуста</p>
-        <p class="hint">Добавьте товары из каталога</p>
       </div>
-      <div id="cartFooter" class="cart-footer">
-        <div class="total">
-          <span>Итого:</span>
-          <span id="totalPrice">0 ₽</span>
-        </div>
-        <button id="checkoutBtn" class="btn-primary" type="button">Оформить заказ</button>
+
+      <div id="cartFooter" class="cart-footer hidden">
+        <strong>Итого: <span id="cartTotal">0 ₽</span></strong>
+        <button id="checkoutButton">Оформить заказ</button>
       </div>
     </section>
 
-    <!-- ========== Bottom sheet ========== -->
-    <div id="sheetBackdrop" class="sheet-backdrop hidden"></div>
+    <section id="checkoutView" class="hidden">
+      <button id="checkoutBack">← Корзина</button>
+      <h2>Оформление заказа</h2>
 
-    <section id="detailView" class="sheet hidden" aria-modal="true" role="dialog">
-      <div class="sheet-handle"></div>
+      <h3>Получение заказа</h3>
 
-      <div class="sheet-header">
-        <img id="detailImage" class="sheet-thumb" alt="" />
-        <div class="sheet-header-info">
-          <h2 id="detailTitle" class="detail-title"></h2>
-          <div id="detailPrice" class="detail-price"></div>
-          <div id="detailStock" class="detail-stock hidden"></div>
-        </div>
-        <button id="detailBack" class="sheet-close" type="button" aria-label="Закрыть">✕</button>
-      </div>
-
-      <div class="sheet-body">
-        <p id="detailDesc" class="detail-desc"></p>
-        <div id="adminDetailControls" class="admin-controls hidden"></div>
-        <div id="detailVariants" class="detail-variants hidden"></div>
-        <button id="detailAdd" class="btn-primary" type="button">Добавить в корзину</button>
-      </div>
-    </section>
-
-    <section id="checkoutView" class="view hidden">
-      <div class="checkout-header">
-        <button id="checkoutBack" class="back-btn" type="button" aria-label="Назад">
-          <span class="back-icon">←</span>
+      <div class="row">
+        <button data-delivery="pickup" class="active">
+          Самовывоз
         </button>
-        <h2 class="checkout-title">Оформление заказа</h2>
+        <button data-delivery="delivery">
+          Доставка
+        </button>
       </div>
 
-      <div class="checkout-section">
-        <div class="checkout-section-title">Получение заказа</div>
-        <div class="pill-container">
-          <button class="pill active" data-delivery="pickup" type="button">Самовывоз</button>
-          <button class="pill" data-delivery="delivery" type="button">Доставка</button>
-        </div>
-
-        <div id="pickupBlock" class="conditional-block">
-          <div class="conditional-label">Станция самовывоза <span class="required">*</span></div>
-          <div class="pill-container" id="pickupStations"></div>
-          <div class="checkout-info-box">
-            <span>Самовывоз</span>
-            <span class="free-text">Бесплатно</span>
-          </div>
-        </div>
-
-        <div id="deliveryBlock" class="conditional-block hidden">
-          <div class="input-group input-group--top">
-            <label for="metroInput">Станция метро <span class="required">*</span></label>
-            <input type="text" id="metroInput" list="metroList" placeholder="Начните вводить..." autocomplete="off">
-            <datalist id="metroList"></datalist>
-            <div class="input-error hidden" id="metroError">Выберите станцию из списка</div>
-            <div class="input-hint">Введите станцию точно как в списке</div>
-          </div>
-          <div class="checkout-info-box">
-            <span>Доставка по СПб</span>
-            <span id="deliveryCostLabel"></span>
-          </div>
-        </div>
+      <div id="pickupBlock">
+        <label>Станция самовывоза</label>
+        <div id="pickupStations" class="row"></div>
       </div>
 
-      <div class="checkout-section">
-        <div class="checkout-section-title">Дата</div>
-        <div class="scroll-x" id="dateScroll"></div>
+      <div id="deliveryBlock" class="hidden">
+        <label for="metro">Станция метро</label>
+        <input id="metro" list="metroList">
+        <datalist id="metroList"></datalist>
+        <p id="metroError" class="error hidden">
+          Выберите станцию метро из списка
+        </p>
       </div>
 
-      <div class="checkout-section">
-        <div class="checkout-section-title">Время</div>
-        <div class="time-grid" id="timeGrid"></div>
+      <h3>Дата и время</h3>
+      <div id="dates" class="horizontal"></div>
+      <div id="times" class="times"></div>
+
+      <label for="phone">Телефон</label>
+      <input id="phone" type="tel">
+      <p id="phoneError" class="error hidden">
+        Введите корректный номер
+      </p>
+
+      <label for="comment">Комментарий</label>
+      <textarea id="comment" maxlength="2000"></textarea>
+
+      <label for="promo">Промокод</label>
+      <input id="promo" maxlength="64">
+
+      <div class="summary">
+        <div>Товары: <b id="summaryItems">0 ₽</b></div>
+        <div>Доставка: <b id="summaryDelivery">Бесплатно</b></div>
+        <div><strong>Итого: <b id="summaryTotal">0 ₽</b></strong></div>
       </div>
 
-      <div class="checkout-section">
-        <div class="input-group">
-          <label for="phoneInput">Телефон <span class="required">*</span></label>
-          <div class="phone-input-row">
-            <input type="tel" id="phoneInput" placeholder="+7 900 000-00-00" inputmode="tel" maxlength="16" autocomplete="tel">
-            <button id="fromTelegramBtn" class="btn-secondary" type="button">Из Telegram</button>
-          </div>
-          <div class="input-error hidden" id="phoneError">Введите корректный номер</div>
-        </div>
-      </div>
-
-      <div class="checkout-section">
-        <div class="input-group">
-          <label for="commentInput">Комментарий</label>
-          <textarea id="commentInput" placeholder="Пожелания к заказу..." rows="3"></textarea>
-        </div>
-      </div>
-
-      <div class="checkout-section">
-        <div class="input-group">
-          <label for="promoInput">Промокод</label>
-          <div class="promo-row">
-            <input type="text" id="promoInput" placeholder="Введите промокод">
-            <button id="applyPromoBtn" class="btn-secondary" type="button">Применить</button>
-          </div>
-        </div>
-      </div>
-
-      <div class="checkout-summary">
-        <div class="summary-row">
-          <span>Товары</span>
-          <span id="summaryItems">0 ₽</span>
-        </div>
-        <div class="summary-row">
-          <span>Доставка</span>
-          <span id="summaryDelivery" class="free-text">Бесплатно</span>
-        </div>
-        <div class="summary-row total-row">
-          <span>Итого</span>
-          <span id="summaryTotal">0 ₽</span>
-        </div>
-      </div>
-
-      <div class="checkout-actions">
-        <button id="confirmOrderBtn" class="btn-confirm" type="button">Подтвердить заказ</button>
-        <button id="cancelOrderBtn" class="btn-cancel" type="button">Отмена</button>
-      </div>
+      <button id="confirmOrder">Подтвердить заказ</button>
+      <button id="cancelOrder">Отмена</button>
     </section>
 
-    <section id="successView" class="view hidden">
-      <div class="success-content">
-        <div class="success-icon">✅</div>
-        <h2 class="success-title">Заказ оформлен!</h2>
-        <p class="success-order-number">Номер вашего заказа: <strong id="orderNumberDisplay"></strong></p>
-        <div class="success-details" id="successDetails"></div>
-        <button id="successCloseBtn" class="btn-primary btn-success" type="button">Вернуться в каталог</button>
-      </div>
+    <section id="successView" class="hidden success">
+      <div>✅</div>
+      <h2>Заказ оформлен</h2>
+      <p>Номер заказа:</p>
+      <strong id="successNumber"></strong>
+      <button id="successClose">Вернуться в каталог</button>
     </section>
 
+    <div id="detailBackdrop" class="hidden"></div>
+
+    <section id="detailView" class="detail hidden">
+      <button id="detailClose">✕</button>
+      <img id="detailImage" alt="">
+      <h2 id="detailTitle"></h2>
+      <div id="detailPrice"></div>
+      <p id="detailDescription"></p>
+      <div id="detailStock"></div>
+      <div id="detailVariants"></div>
+      <button id="detailAdd">Добавить в корзину</button>
+    </section>
   </main>
 
-  <nav id="tabbar" class="tabbar">
-    <button id="tabCatalog" class="tab active" type="button">
-      <span class="tab-icon">🏠</span>
-      <span class="tab-label">Каталог</span>
-    </button>
-    <button id="tabCart" class="tab" type="button">
-      <span class="tab-icon">🛒</span>
-      <span class="tab-label">Корзина</span>
-      <span id="cartBadge" class="badge hidden">0</span>
-    </button>
+  <nav id="tabs">
+    <button id="catalogTab">🏠 Каталог</button>
+    <button id="cartTab">🛒 Корзина <b id="cartBadge"></b></button>
   </nav>
 
-  <script src="app.js"></script>
+  <script src="/app.js"></script>
 </body>
 </html>
