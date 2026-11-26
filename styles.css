@@ -1,15 +1,135 @@
+/* ================================================================
+   SHOPPED_SPB — styles.css
+   ----------------------------------------------------------------
+   Все цвета проекта собраны в блоке :root ниже.
+   Базовые токены используют переменные Telegram (--tg-theme-*),
+   поэтому внутри Telegram приложение подхватывает тему пользователя.
+   Значение после запятой — фолбэк для обычного браузера
+   (палитра «Night Blue»).
+   ================================================================ */
+
 :root {
-  --bg: var(--tg-theme-bg-color, #111);
-  --card: var(--tg-theme-secondary-bg-color, #29292d);
-  --text: var(--tg-theme-text-color, #fff);
-  --hint: var(--tg-theme-hint-color, #999);
-  --accent: var(--tg-theme-button-color, #168cff);
-  --danger: #ff453a;
-  --success: #32d74b;
+  /* ============================================================
+     ЦВЕТА — ПАЛИТРА «NIGHT BLUE» (тёмная, по умолчанию)
+     ============================================================ */
+
+  /* --- Базовые цвета --- */
+
+  /* Фон приложения: body, шапка, таб-бар, подложка модалки */
+  --bg: var(--tg-theme-bg-color, #0e0f13);
+
+  /* Фон карточек, кнопок по умолчанию, полей ввода */
+  --card: var(--tg-theme-secondary-bg-color, #1c1e26);
+
+  /* Основной цвет текста */
+  --text: var(--tg-theme-text-color, #f2f4f8);
+
+  /* Второстепенный текст: подписи, описания, плейсхолдеры */
+  --hint: var(--tg-theme-hint-color, #8b8f9a);
+
+  /* Акцент: главные кнопки, активные элементы, бейджи */
+  --accent: var(--tg-theme-button-color, #4c8dff);
+
+  /* Цвет текста/иконок на акцентном фоне */
+  --accent-text: var(--tg-theme-button-text-color, #ffffff);
+
+  /* Полупрозрачная акцентная подложка (активные кнопки, чипы) */
+  --accent-soft: rgba(76, 141, 255, 0.16);
+
+  /* --- Семантические цвета --- */
+
+  /* Ошибки, удаление, отрицательные действия */
+  --danger: #ff5a4f;
+
+  /* Успех, наличие товара, подтверждение */
+  --success: #38d97a;
+
+  /* --- Вспомогательные цвета --- */
+
+  /* Границы и разделители: карточки, шапка таб-бара, поля */
+  --border: rgba(255, 255, 255, 0.08);
+
+  /* Полупрозрачная заливка: фон изображений, кнопки +/−, бейджи */
+  --overlay: rgba(255, 255, 255, 0.04);
+
+  /* Затемнение под модальным окном товара */
+  --backdrop: rgba(0, 0, 0, 0.6);
+
+  /* Тени карточек, модалок, фиксированных панелей */
+  --shadow: 0 10px 30px rgba(0, 0, 0, 0.35);
+
+  /* --- Геометрия (влияет на общий вид) --- */
+
+  --radius-sm: 11px;
+  --radius: 14px;
+  --radius-lg: 22px;
+
+  /* Высота таб-бара и учёт «чёлки» iPhone */
+  --tabbar-h: 60px;
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
 }
 
-* {
+/* ================================================================
+   АЛЬТЕРНАТИВНЫЕ ПАЛИТРЫ
+   Чтобы переключиться — замените блок :root выше на один из этих.
+   ----------------------------------------------------------------
+
+   ПАЛИТРА «LIGHT MINIMAL» (светлая):
+   :root {
+     --bg: #f5f7fb;
+     --card: #ffffff;
+     --text: #14161c;
+     --hint: #6b7280;
+     --accent: #2563eb;
+     --accent-text: #ffffff;
+     --accent-soft: rgba(37, 99, 235, 0.12);
+     --danger: #e11d48;
+     --success: #16a34a;
+     --border: rgba(15, 23, 42, 0.08);
+     --overlay: rgba(15, 23, 42, 0.04);
+     --backdrop: rgba(15, 23, 42, 0.45);
+     --shadow: 0 10px 30px rgba(15, 23, 42, 0.08);
+     --radius-sm: 11px;
+     --radius: 14px;
+     --radius-lg: 22px;
+     --tabbar-h: 60px;
+     --safe-bottom: env(safe-area-inset-bottom, 0px);
+   }
+
+   ПАЛИТРА «WARM VIOLET» (тёмно-фиолетовая):
+   :root {
+     --bg: #1b1220;
+     --card: #2a1f33;
+     --text: #fdf7ff;
+     --hint: #b3a3c0;
+     --accent: #b564ff;
+     --accent-text: #ffffff;
+     --accent-soft: rgba(181, 100, 255, 0.18);
+     --danger: #ff5470;
+     --success: #3ee08b;
+     --border: rgba(255, 255, 255, 0.08);
+     --overlay: rgba(255, 255, 255, 0.05);
+     --backdrop: rgba(10, 5, 15, 0.65);
+     --shadow: 0 10px 30px rgba(0, 0, 0, 0.45);
+     --radius-sm: 11px;
+     --radius: 14px;
+     --radius-lg: 22px;
+     --tabbar-h: 60px;
+     --safe-bottom: env(safe-area-inset-bottom, 0px);
+   }
+   ================================================================ */
+
+
+/* ---------- Сброс и база ---------- */
+
+*,
+*::before,
+*::after {
   box-sizing: border-box;
+}
+
+html {
+  -webkit-text-size-adjust: 100%;
 }
 
 html,
@@ -19,28 +139,44 @@ body {
 }
 
 body {
-  padding-bottom: 70px;
+  padding-bottom: calc(var(--tabbar-h) + var(--safe-bottom) + 12px);
   color: var(--text);
   background: var(--bg);
-  font-family: Arial, sans-serif;
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI",
+    Roboto, Arial, sans-serif;
+  font-size: 15px;
+  line-height: 1.45;
+  overflow-x: hidden;
+  -webkit-font-smoothing: antialiased;
+  -webkit-tap-highlight-color: transparent;
 }
+
+/* ---------- Формы и кнопки ---------- */
 
 button,
 input,
 textarea {
   font: inherit;
+  color: inherit;
 }
 
 button {
+  padding: 12px 14px;
   border: 0;
-  border-radius: 11px;
-  padding: 11px;
+  border-radius: var(--radius-sm);
   color: var(--text);
   background: var(--card);
+  cursor: pointer;
+  transition: background 0.15s ease, transform 0.05s ease,
+    opacity 0.15s ease;
+}
+
+button:active:not(:disabled) {
+  transform: scale(0.98);
 }
 
 button:disabled {
-  opacity: .45;
+  opacity: 0.45;
   pointer-events: none;
 }
 
@@ -48,32 +184,50 @@ input,
 textarea {
   width: 100%;
   margin: 7px 0 15px;
-  padding: 12px;
-  border: 1px solid #ffffff22;
-  border-radius: 11px;
+  padding: 13px 14px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
   color: var(--text);
   background: var(--card);
+  outline: none;
+  transition: border-color 0.15s ease;
+}
+
+input:focus,
+textarea:focus {
+  border-color: var(--accent);
 }
 
 textarea {
   resize: vertical;
 }
 
-.hidden {
-  display: none !important;
+::placeholder {
+  color: var(--hint);
+  opacity: 0.8;
 }
 
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+/* ---------- Шапка и типографика ---------- */
+
 header {
-  padding: 18px 16px 10px;
+  padding: calc(env(safe-area-inset-top, 0px) + 18px) 16px 10px;
 }
 
 header h1 {
   margin: 0;
+  font-size: 22px;
+  letter-spacing: 0.2px;
 }
 
 header p {
-  margin: 5px 0;
+  margin: 6px 0 0;
   color: var(--hint);
+  font-size: 14px;
 }
 
 main {
@@ -82,11 +236,23 @@ main {
 
 h2 {
   margin: 10px 0 18px;
+  font-size: 20px;
 }
 
 h3 {
-  margin-top: 20px;
+  margin: 22px 0 8px;
+  font-size: 16px;
+  font-weight: 600;
 }
+
+label {
+  display: block;
+  margin-top: 8px;
+  color: var(--hint);
+  font-size: 13px;
+}
+
+/* ---------- Ряды и активные состояния ---------- */
 
 .row {
   display: flex;
@@ -104,8 +270,12 @@ h3 {
 .horizontal button.active,
 .times button.active {
   color: var(--accent);
+  background: var(--accent-soft);
   outline: 2px solid var(--accent);
+  font-weight: 600;
 }
+
+/* ---------- Категории ---------- */
 
 .categories {
   display: grid;
@@ -114,24 +284,29 @@ h3 {
 }
 
 .categories button {
-  min-height: 90px;
+  min-height: 96px;
+  padding: 14px;
   text-align: left;
   font-size: 16px;
   font-weight: 700;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
 }
 
 .categories small {
   display: block;
-  margin-top: 7px;
+  margin-top: 8px;
   color: var(--hint);
   font-size: 12px;
   font-weight: 400;
 }
 
+/* ---------- Сетка товаров ---------- */
+
 #products {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 9px;
+  gap: 10px;
 }
 
 .product {
@@ -139,8 +314,9 @@ h3 {
   overflow: hidden;
   display: grid;
   gap: 5px;
-  padding-bottom: 10px;
-  border-radius: 13px;
+  padding-bottom: 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
   background: var(--card);
 }
 
@@ -148,20 +324,33 @@ h3 {
   width: 100%;
   aspect-ratio: 1;
   object-fit: contain;
-  background: #ffffff08;
+  background: var(--overlay);
 }
 
 .product b,
 .product small,
 .product span,
 .product strong {
-  padding: 0 8px;
+  padding: 0 10px;
+}
+
+.product b {
+  font-size: 14px;
+  line-height: 1.25;
+  overflow: hidden;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
 }
 
 .product small {
   min-height: 28px;
   color: var(--hint);
   font-size: 11px;
+  overflow: hidden;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
 }
 
 .product span {
@@ -170,35 +359,48 @@ h3 {
 }
 
 .product strong {
-  font-size: 14px;
+  font-size: 15px;
 }
 
 .product > button {
   position: absolute;
   right: 8px;
-  bottom: 7px;
-  width: 31px;
-  height: 31px;
+  bottom: 8px;
+  width: 34px;
+  height: 34px;
   padding: 0;
-  color: #fff;
+  color: var(--accent-text);
   background: var(--accent);
-  font-size: 21px;
+  font-size: 22px;
+  font-weight: 500;
+  line-height: 1;
+  border-radius: 50%;
+}
+
+/* ---------- Корзина ---------- */
+
+#cartView {
+  padding-bottom: 130px; /* место под фиксированную панель итогов */
 }
 
 .cart-item {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 12px;
   margin-bottom: 9px;
-  padding: 10px;
-  border-radius: 12px;
+  padding: 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
   background: var(--card);
 }
 
 .cart-item img {
-  width: 58px;
-  height: 58px;
+  width: 60px;
+  height: 60px;
+  flex-shrink: 0;
   object-fit: contain;
+  border-radius: 10px;
+  background: var(--overlay);
 }
 
 .cart-item > div {
@@ -208,52 +410,92 @@ h3 {
 
 .cart-item small {
   display: block;
-  margin: 4px 0;
+  margin: 4px 0 6px;
   color: var(--hint);
 }
 
 .cart-item button {
-  width: 28px;
-  height: 28px;
+  width: 30px;
+  height: 30px;
   padding: 0;
+  border-radius: 8px;
+  background: var(--overlay);
+  font-size: 16px;
+  vertical-align: middle;
 }
+
+.cart-item > strong {
+  font-size: 15px;
+  white-space: nowrap;
+}
+
+/* ---------- Панель итогов корзины ---------- */
 
 .cart-footer {
   position: fixed;
   right: 0;
-  bottom: 60px;
+  bottom: calc(var(--tabbar-h) + var(--safe-bottom));
   left: 0;
   z-index: 4;
   display: grid;
   gap: 10px;
   padding: 12px 16px;
-  border-top: 1px solid #ffffff22;
+  border-top: 1px solid var(--border);
   background: var(--bg);
+  box-shadow: var(--shadow);
 }
+
+/* ---------- Акцентные CTA-кнопки ---------- */
 
 .cart-footer button,
 #confirmOrder,
-#successClose {
-  color: #fff;
+#successClose,
+#detailAdd {
+  color: var(--accent-text);
   background: var(--accent);
+  font-weight: 600;
 }
 
+#detailAdd {
+  width: 100%;
+  margin-top: 14px;
+}
+
+/* ---------- Пустое состояние ---------- */
+
 .empty {
-  padding: 60px 10px;
+  padding: 70px 10px;
   color: var(--hint);
   text-align: center;
+  font-size: 40px;
 }
+
+.empty p {
+  margin: 10px 0 0;
+  font-size: 15px;
+}
+
+/* ---------- Горизонтальные списки дат ---------- */
 
 .horizontal {
   display: flex;
   gap: 8px;
   overflow-x: auto;
   margin-bottom: 10px;
+  padding-bottom: 4px;
+  scrollbar-width: none;
+}
+
+.horizontal::-webkit-scrollbar {
+  display: none;
 }
 
 .horizontal button {
-  min-width: 74px;
+  min-width: 78px;
+  flex-shrink: 0;
 }
+
+/* ---------- Слоты времени ---------- */
 
 .times {
   display: grid;
@@ -261,14 +503,19 @@ h3 {
   gap: 8px;
 }
 
+/* ---------- Сводка заказа ---------- */
+
 .summary {
   display: grid;
   gap: 10px;
-  margin: 15px 0;
-  padding: 15px;
-  border-radius: 13px;
+  margin: 18px 0;
+  padding: 16px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
   background: var(--card);
 }
+
+/* ---------- Кнопки оформления ---------- */
 
 #confirmOrder,
 #cancelOrder,
@@ -277,10 +524,15 @@ h3 {
   margin-top: 8px;
 }
 
+/* ---------- Ошибки ---------- */
+
 .error {
+  margin: -6px 0 12px;
   color: var(--danger);
   font-size: 12px;
 }
+
+/* ---------- Нижняя навигация ---------- */
 
 #tabs {
   position: fixed;
@@ -289,26 +541,42 @@ h3 {
   left: 0;
   z-index: 5;
   display: flex;
-  height: 60px;
+  height: calc(var(--tabbar-h) + var(--safe-bottom));
+  padding-bottom: var(--safe-bottom);
   background: var(--bg);
-  border-top: 1px solid #ffffff22;
+  border-top: 1px solid var(--border);
 }
 
 #tabs button {
   flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
   border-radius: 0;
   background: transparent;
+  color: var(--hint);
+  font-size: 14px;
+}
+
+#tabs button:active {
+  transform: none;
+  background: var(--overlay);
 }
 
 #cartBadge {
   color: var(--danger);
+  font-weight: 700;
 }
+
+/* ---------- Карточка товара (модалка) ---------- */
 
 #detailBackdrop {
   position: fixed;
   inset: 0;
   z-index: 8;
-  background: #0009;
+  background: var(--backdrop);
+  backdrop-filter: blur(2px);
 }
 
 .detail {
@@ -319,9 +587,20 @@ h3 {
   z-index: 9;
   max-height: 88vh;
   overflow: auto;
-  padding: 18px;
-  border-radius: 20px 20px 0 0;
+  padding: 20px 18px calc(20px + var(--safe-bottom));
+  border-radius: var(--radius-lg) var(--radius-lg) 0 0;
   background: var(--bg);
+  box-shadow: var(--shadow);
+  animation: slide-up 0.22s ease-out;
+}
+
+@keyframes slide-up {
+  from {
+    transform: translateY(100%);
+  }
+  to {
+    transform: translateY(0);
+  }
 }
 
 .detail img {
@@ -330,20 +609,46 @@ h3 {
   height: 120px;
   margin: 25px auto 15px;
   object-fit: contain;
-  border-radius: 13px;
+  border-radius: var(--radius);
   background: var(--card);
 }
 
 .detail > button:first-child {
   float: right;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  border-radius: 50%;
+  background: var(--overlay);
+  font-size: 16px;
+}
+
+#detailPrice {
+  font-size: 18px;
+  font-weight: 700;
+}
+
+#detailStock {
+  margin: 8px 0;
+  color: var(--hint);
+  font-size: 13px;
 }
 
 .variant {
   display: block;
   width: 100%;
   margin: 8px 0;
+  padding: 12px 14px;
   text-align: left;
+  border: 1px solid var(--border);
+  background: var(--card);
 }
+
+.variant:active {
+  border-color: var(--accent);
+}
+
+/* ---------- Экран успеха ---------- */
 
 .success {
   padding-top: 70px;
@@ -352,4 +657,24 @@ h3 {
 
 .success > div {
   font-size: 60px;
+  line-height: 1;
+}
+
+.success h2 {
+  margin: 14px 0 10px;
+}
+
+.success #successNumber {
+  display: inline-block;
+  margin: 6px 0 20px;
+  padding: 8px 16px;
+  border-radius: var(--radius-sm);
+  background: var(--card);
+  font-size: 18px;
+}
+
+/* ---------- Утилиты ---------- */
+
+.hidden {
+  display: none !important;
 }
