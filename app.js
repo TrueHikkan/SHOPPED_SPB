@@ -2,7 +2,7 @@ const tg = window.Telegram?.WebApp;
 tg?.ready();
 tg?.expand();
 
-const API = '';
+const API = 'https://shopped-spb.tecnoakk10.workers.dev';
 const DELIVERY_PRICE = 150;
 const CART_KEY = 'shopped-cart';
 
