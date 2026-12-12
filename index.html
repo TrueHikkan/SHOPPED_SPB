@@ -4,13 +4,9 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
   <title>SHOPPED_SPB</title>
-
   <script src="https://telegram.org/js/telegram-web-app.js"></script>
-  
-  <!-- ИСПРАВЛЕНО: убран слэш в начале -->
   <link rel="stylesheet" href="styles.css">
 </head>
-
 <body>
   <header id="header">
     <h1>🛍️ SHOPPED_SPB</h1>
@@ -29,12 +25,9 @@
     <section id="cartView" class="hidden">
       <h2>Корзина</h2>
       <div id="cartItems"></div>
-
       <div id="cartEmpty" class="empty hidden">
-        🛒
-        <p>Корзина пуста</p>
+        🛒<p>Корзина пуста</p>
       </div>
-
       <div id="cartFooter" class="cart-footer hidden">
         <strong>Итого: <span id="cartTotal">0 ₽</span></strong>
         <button id="checkoutButton">Оформить заказ</button>
@@ -44,54 +37,36 @@
     <section id="checkoutView" class="hidden">
       <button id="checkoutBack">← Корзина</button>
       <h2>Оформление заказа</h2>
-
       <h3>Получение заказа</h3>
-
       <div class="row">
-        <button data-delivery="pickup" class="active">
-          Самовывоз
-        </button>
-        <button data-delivery="delivery">
-          Доставка
-        </button>
+        <button data-delivery="pickup" class="active">Самовывоз</button>
+        <button data-delivery="delivery">Доставка</button>
       </div>
-
       <div id="pickupBlock">
         <label>Станция самовывоза</label>
         <div id="pickupStations" class="row"></div>
       </div>
-
       <div id="deliveryBlock" class="hidden">
         <label for="metro">Станция метро</label>
         <input id="metro" list="metroList">
         <datalist id="metroList"></datalist>
-        <p id="metroError" class="error hidden">
-          Выберите станцию метро из списка
-        </p>
+        <p id="metroError" class="error hidden">Выберите станцию метро из списка</p>
       </div>
-
       <h3>Дата и время</h3>
       <div id="dates" class="horizontal"></div>
       <div id="times" class="times"></div>
-
       <label for="phone">Телефон</label>
       <input id="phone" type="tel">
-      <p id="phoneError" class="error hidden">
-        Введите корректный номер
-      </p>
-
+      <p id="phoneError" class="error hidden">Введите корректный номер</p>
       <label for="comment">Комментарий</label>
       <textarea id="comment" maxlength="2000"></textarea>
-
       <label for="promo">Промокод</label>
       <input id="promo" maxlength="64">
-
       <div class="summary">
         <div>Товары: <b id="summaryItems">0 ₽</b></div>
         <div>Доставка: <b id="summaryDelivery">Бесплатно</b></div>
         <div><strong>Итого: <b id="summaryTotal">0 ₽</b></strong></div>
       </div>
-
       <button id="confirmOrder">Подтвердить заказ</button>
       <button id="cancelOrder">Отмена</button>
     </section>
@@ -102,6 +77,62 @@
       <p>Номер заказа:</p>
       <strong id="successNumber"></strong>
       <button id="successClose">Вернуться в каталог</button>
+    </section>
+
+    <!-- ===================== ADMIN VIEW ===================== -->
+    <section id="adminView" class="hidden">
+      <h2>⚙️ Админ-панель</h2>
+      <div class="row">
+        <button id="adminNewProduct">+ Новый товар</button>
+        <button id="adminRefresh">↻ Обновить</button>
+      </div>
+      <div id="adminFilter" class="row admin-filter"></div>
+      <div id="adminProducts"></div>
+    </section>
+
+    <!-- ===================== PRODUCT EDIT ===================== -->
+    <section id="adminEditView" class="detail hidden">
+      <button id="adminEditClose">✕</button>
+      <h2 id="adminEditHeading">Товар</h2>
+      <form id="adminEditForm" class="admin-form">
+        <input type="hidden" name="id">
+        <label>Категория<input name="category" required maxlength="32"></label>
+        <label>Название<input name="title" required maxlength="200"></label>
+        <label>Картинка (путь)<input name="image" maxlength="500"></label>
+        <label>Закупка (₽)<input name="purchasePrice" type="number" min="0" max="10000000"></label>
+        <label>Продажа (₽)<input name="price" type="number" min="0" max="10000000"></label>
+        <label>Описание<textarea name="desc" rows="2"></textarea></label>
+        <label>Полное описание<textarea name="fullDesc" rows="3"></textarea></label>
+        <label>Остаток<input name="stock" type="number" min="0" max="999999"></label>
+        <label>Сортировка<input name="sortOrder" type="number"></label>
+        <div class="row">
+          <button type="submit" class="accent">Сохранить</button>
+          <button type="button" id="adminDeleteProduct" class="danger">Удалить</button>
+          <button type="button" id="adminEditCancel">Отмена</button>
+        </div>
+      </form>
+      <h3>Варианты</h3>
+      <div id="adminVariantList"></div>
+      <button id="adminNewVariant" class="accent" style="width:100%;margin-top:10px">+ Добавить вариант</button>
+    </section>
+
+    <!-- ===================== VARIANT EDIT ===================== -->
+    <section id="adminVariantEditView" class="detail hidden">
+      <button id="adminVariantClose">✕</button>
+      <h2>Вариант</h2>
+      <form id="adminVariantForm" class="admin-form">
+        <input type="hidden" name="id">
+        <input type="hidden" name="productId">
+        <label>Название<input name="title" required maxlength="200"></label>
+        <label>Картинка<input name="image" maxlength="500"></label>
+        <label>Остаток<input name="stock" type="number" min="0" max="999999"></label>
+        <label>Сортировка<input name="sortOrder" type="number"></label>
+        <div class="row">
+          <button type="submit" class="accent">Сохранить</button>
+          <button type="button" id="adminDeleteVariant" class="danger">Удалить</button>
+          <button type="button" id="adminVariantCancel">Отмена</button>
+        </div>
+      </form>
     </section>
 
     <div id="detailBackdrop" class="hidden"></div>
@@ -121,9 +152,9 @@
   <nav id="tabs">
     <button id="catalogTab">🏠 Каталог</button>
     <button id="cartTab">🛒 Корзина <b id="cartBadge"></b></button>
+    <button id="adminTab" class="hidden">⚙️ Админ</button>
   </nav>
 
-  <!-- ИСПРАВЛЕНО: убран слэш в начале -->
   <script src="app.js"></script>
 </body>
 </html>
