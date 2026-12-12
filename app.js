@@ -144,8 +144,25 @@ function updateBadge() {
 
 async function loadProducts() {
   const url = withInit(`${API}/products`);
-  const response = await fetch(url, { cache: 'no-store' });
-  if (!response.ok) throw new Error(`products_${response.status}`);
+
+  let response;
+  try {
+    response = await fetch(url, { cache: 'no-store' });
+  } catch (e) {
+    // fetch() сам упал → сеть / CORS / неверный URL
+    throw new Error(
+      `network_error [${e.message}] → проверьте CORS-заголовки на worker`
+    );
+  }
+
+  if (!response.ok) {
+    let body = '';
+    try { body = await response.text(); } catch {}
+    throw new Error(
+      `products_${response.status} ${body.slice(0, 300)}`
+    );
+  }
+
   const data = await response.json();
   if (!Array.isArray(data)) throw new Error('invalid_products');
 
@@ -165,6 +182,16 @@ async function loadProducts() {
         }))
       : null,
   }));
+
+  productsById.clear();
+  for (const p of products) productsById.set(p.id, p);
+
+  for (const id of Object.keys(cart)) {
+    if (!parseCartId(id)) delete cart[id];
+  }
+  saveCart();
+  updateBadge();
+}
 
   productsById.clear();
   for (const p of products) productsById.set(p.id, p);
