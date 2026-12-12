@@ -43,15 +43,21 @@ const placeholder =
     '<rect width="100%" height="100%" fill="#888" opacity=".15"/></svg>'
   );
 
+/* Для POST-запросов — Authorization header.
+   Для GET-запросов используем ?init_data=... (не вызывает preflight). */
 const authHeaders = () => {
   const h = { 'Content-Type': 'application/json' };
   if (tg?.initData) h.Authorization = `tma ${tg.initData}`;
   return h;
 };
 
-function money(v) {
-  return `${Number(v || 0).toLocaleString('ru-RU')} ₽`;
-}
+const withInit = url => {
+  if (!tg?.initData) return url;
+  const sep = url.includes('?') ? '&' : '?';
+  return `${url}${sep}init_data=${encodeURIComponent(tg.initData)}`;
+};
+
+function money(v) { return `${Number(v || 0).toLocaleString('ru-RU')} ₽`; }
 
 function imageUrl(v) {
   if (!v) return placeholder;
@@ -65,14 +71,12 @@ function escapeHtml(v) {
   }[c]));
 }
 
-function notify(msg) {
-  tg?.showAlert?.(msg) || alert(msg);
-}
+function notify(msg) { tg?.showAlert?.(msg) || alert(msg); }
 
 function confirmDialog(msg) {
-  return new Promise(resolve => {
-    if (tg?.showConfirm) tg.showConfirm(msg, resolve);
-    else resolve(confirm(msg));
+  return new Promise(res => {
+    if (tg?.showConfirm) tg.showConfirm(msg, res);
+    else res(confirm(msg));
   });
 }
 
@@ -95,9 +99,9 @@ function show(view) {
     const el = $(`#${v}View`);
     if (el) el.classList.toggle('hidden', v !== view);
   }
-  const showHeader = ['catalog','cart','admin'].includes(view);
-  $('#header').classList.toggle('hidden', !showHeader);
-  $('#tabs').classList.toggle('hidden', !['catalog','cart','admin'].includes(view));
+  const showBar = ['catalog','cart','admin'].includes(view);
+  $('#header')?.classList.toggle('hidden', !showBar);
+  $('#tabs')?.classList.toggle('hidden', !showBar);
   window.scrollTo(0, 0);
 }
 
@@ -134,14 +138,13 @@ function total() {
 }
 function updateBadge() {
   const n = cartEntries().reduce((s, i) => s + i.qty, 0);
-  $('#cartBadge').textContent = n ? String(n) : '';
+  const el = $('#cartBadge');
+  if (el) el.textContent = n ? String(n) : '';
 }
 
 async function loadProducts() {
-  const response = await fetch(`${API}/products`, {
-    headers: authHeaders(),
-    cache: 'no-store',
-  });
+  const url = withInit(`${API}/products`);
+  const response = await fetch(url, { cache: 'no-store' });
   if (!response.ok) throw new Error(`products_${response.status}`);
   const data = await response.json();
   if (!Array.isArray(data)) throw new Error('invalid_products');
@@ -174,16 +177,29 @@ async function loadProducts() {
 }
 
 async function checkAdmin() {
-  if (!tg?.initData) { isAdmin = false; return; }
+  const tab = document.getElementById('adminTab');
+  if (!tab) return; // не падаем, если HTML старый
+
+  if (!tg?.initData) {
+    isAdmin = false;
+    tab.classList.add('hidden');
+    return;
+  }
+
   try {
-    const r = await fetch(`${API}/me`, { headers: authHeaders() });
+    const r = await fetch(withInit(`${API}/me`));
+    if (!r.ok) throw new Error(`me_${r.status}`);
     const d = await r.json();
     isAdmin = d.isAdmin === true;
-  } catch { isAdmin = false; }
-  $('#adminTab').classList.toggle('hidden', !isAdmin);
+  } catch (e) {
+    console.warn('checkAdmin:', e);
+    isAdmin = false;
+  }
+
+  tab.classList.toggle('hidden', !isAdmin);
 }
 
-// ====== CATALOG ======
+/* ====== CATALOG ====== */
 function renderCatalog() {
   const groups = {};
   for (const p of products) (groups[p.category] ||= []).push(p);
@@ -206,9 +222,7 @@ function renderCategory(id) {
     .filter(p => p.category === id)
     .map(p => {
       const list = variants(p);
-      const q = list.length
-        ? list.reduce((s, v) => s + v.stock, 0)
-        : p.stock;
+      const q = list.length ? list.reduce((s, v) => s + v.stock, 0) : p.stock;
       return `
         <article class="product" data-product="${p.id}">
           <img src="${imageUrl(p.image)}" alt="">
@@ -221,7 +235,7 @@ function renderCategory(id) {
     }).join('');
 }
 
-// ====== CART ======
+/* ====== CART ====== */
 function renderCart() {
   const entries = cartEntries();
   $('#cartEmpty').classList.toggle('hidden', entries.length > 0);
@@ -258,13 +272,13 @@ function addToCart(id) {
   renderCart();
 }
 
-// ====== PRODUCT DETAIL ======
+/* ====== DETAIL ====== */
 function updateBackdrop() {
   const anyOpen =
-    !$('#detailView').classList.contains('hidden') ||
-    !$('#adminEditView').classList.contains('hidden') ||
-    !$('#adminVariantEditView').classList.contains('hidden');
-  $('#detailBackdrop').classList.toggle('hidden', !anyOpen);
+    !$('#detailView')?.classList.contains('hidden') ||
+    !$('#adminEditView')?.classList.contains('hidden') ||
+    !$('#adminVariantEditView')?.classList.contains('hidden');
+  $('#detailBackdrop')?.classList.toggle('hidden', !anyOpen);
 }
 
 function openDetail(id) {
@@ -298,7 +312,7 @@ function closeDetail() {
   updateBackdrop();
 }
 
-// ====== CHECKOUT ======
+/* ====== CHECKOUT ====== */
 function initCheckout() {
   deliveryType = 'pickup';
   pickupStation = '';
@@ -377,7 +391,7 @@ async function sendOrder() {
   try {
     const response = await fetch(`${API}/order`, {
       method: 'POST',
-      headers: authHeaders(), // ✅ исправлено: Authorization вместо initData в body
+      headers: authHeaders(),
       body: JSON.stringify({
         requestId,
         items: entries.map(i => ({
@@ -402,7 +416,7 @@ async function sendOrder() {
       } else if (result.error === 'invalid_init_data' || result.error === 'init_data_required') {
         notify('Переоткройте приложение Telegram.');
       } else {
-        notify('Не удалось оформить заказ.');
+        notify(`Не удалось оформить заказ (${result.error || response.status}).`);
       }
       return;
     }
@@ -421,7 +435,7 @@ async function sendOrder() {
   }
 }
 
-// ====== ADMIN ======
+/* ====== ADMIN ====== */
 function renderAdmin() {
   const categories = [...new Set(products.map(p => p.category))];
   $('#adminFilter').innerHTML = [
@@ -499,9 +513,7 @@ function renderAdminVariants(product) {
 function openVariantEdit(productId, variantId) {
   const p = getProduct(productId);
   if (!p) return;
-  const v = variantId
-    ? variants(p).find(x => x.id === Number(variantId))
-    : null;
+  const v = variantId ? variants(p).find(x => x.id === Number(variantId)) : null;
   const form = $('#adminVariantForm');
   form.reset();
   form.id.value = v?.id || '';
@@ -605,8 +617,7 @@ async function saveAdminVariant(event) {
     if (!res.ok) return notify(res.error || 'Ошибка сохранения');
     await loadProducts();
     closeVariantEdit();
-    const pid = payload.productId;
-    openAdminEdit(pid);
+    openAdminEdit(payload.productId);
     renderAdmin();
   } catch (e) {
     console.error(e);
@@ -640,7 +651,7 @@ async function deleteAdminVariant() {
   }
 }
 
-// ====== EVENTS ======
+/* ====== EVENTS ====== */
 $('#catalogView').addEventListener('click', e => {
   const btn = e.target.closest('[data-category]');
   if (!btn) return;
@@ -693,7 +704,7 @@ $('#cartItems').addEventListener('click', e => {
 
 $('#catalogTab').addEventListener('click', () => { renderCatalog(); show('catalog'); });
 $('#cartTab').addEventListener('click', () => { renderCart(); show('cart'); });
-$('#adminTab').addEventListener('click', () => { renderAdmin(); show('admin'); });
+$('#adminTab')?.addEventListener('click', () => { renderAdmin(); show('admin'); });
 $('#categoryBack').addEventListener('click', () => { renderCatalog(); show('catalog'); });
 
 $('#checkoutButton').addEventListener('click', async () => {
@@ -751,61 +762,71 @@ $('#phone').addEventListener('input', e => {
 $('#confirmOrder').addEventListener('click', sendOrder);
 $('#successClose').addEventListener('click', () => { renderCatalog(); show('catalog'); });
 
-// Admin events
-$('#adminFilter').addEventListener('click', e => {
+/* Admin events */
+$('#adminFilter')?.addEventListener('click', e => {
   const btn = e.target.closest('[data-admin-filter]');
   if (!btn) return;
   adminFilterCategory = btn.dataset.adminFilter;
   renderAdmin();
 });
-$('#adminProducts').addEventListener('click', e => {
+$('#adminProducts')?.addEventListener('click', e => {
   const edit = e.target.closest('[data-admin-edit]');
   if (edit) openAdminEdit(Number(edit.dataset.adminEdit));
 });
-$('#adminNewProduct').addEventListener('click', () => openAdminEdit(null));
-$('#adminRefresh').addEventListener('click', async () => {
+$('#adminNewProduct')?.addEventListener('click', () => openAdminEdit(null));
+$('#adminRefresh')?.addEventListener('click', async () => {
   try { await loadProducts(); renderAdmin(); }
   catch { notify('Ошибка обновления'); }
 });
-$('#adminEditForm').addEventListener('submit', saveAdminProduct);
-$('#adminEditClose').addEventListener('click', closeAdminEdit);
-$('#adminEditCancel').addEventListener('click', closeAdminEdit);
-$('#adminDeleteProduct').addEventListener('click', deleteAdminProduct);
+$('#adminEditForm')?.addEventListener('submit', saveAdminProduct);
+$('#adminEditClose')?.addEventListener('click', closeAdminEdit);
+$('#adminEditCancel')?.addEventListener('click', closeAdminEdit);
+$('#adminDeleteProduct')?.addEventListener('click', deleteAdminProduct);
 
-$('#adminVariantList').addEventListener('click', e => {
+$('#adminVariantList')?.addEventListener('click', e => {
   const btn = e.target.closest('[data-admin-edit-variant]');
   if (!btn) return;
   const pid = Number($('#adminEditForm').id.value);
   openVariantEdit(pid, Number(btn.dataset.adminEditVariant));
 });
-$('#adminNewVariant').addEventListener('click', () => {
+$('#adminNewVariant')?.addEventListener('click', () => {
   const pid = Number($('#adminEditForm').id.value);
   if (!pid) return notify('Сначала сохраните товар');
   openVariantEdit(pid, null);
 });
-$('#adminVariantForm').addEventListener('submit', saveAdminVariant);
-$('#adminVariantClose').addEventListener('click', closeVariantEdit);
-$('#adminVariantCancel').addEventListener('click', closeVariantEdit);
-$('#adminDeleteVariant').addEventListener('click', deleteAdminVariant);
+$('#adminVariantForm')?.addEventListener('submit', saveAdminVariant);
+$('#adminVariantClose')?.addEventListener('click', closeVariantEdit);
+$('#adminVariantCancel')?.addEventListener('click', closeVariantEdit);
+$('#adminDeleteVariant')?.addEventListener('click', deleteAdminVariant);
 
-// ====== BOOT ======
+/* ====== BOOT ====== */
 async function boot() {
   try {
-    await checkAdmin();
+    try { await checkAdmin(); } catch (e) { console.warn('checkAdmin:', e); }
+
     await loadProducts();
 
-    const user = tg?.initDataUnsafe?.user;
-    if (user) $('#greeting').textContent = `Здравствуйте, ${user.first_name || ''}`;
+    try {
+      const user = tg?.initDataUnsafe?.user;
+      const el = document.getElementById('greeting');
+      if (user && el) el.textContent = `Здравствуйте, ${user.first_name || ''}`;
+    } catch (e) { console.warn('greeting:', e); }
 
     renderCatalog();
     show('catalog');
   } catch (e) {
-    console.error(e);
-    $('#catalogView').innerHTML = `
-      <div class="empty">
-        <p>Не удалось загрузить каталог.</p>
-        <button onclick="location.reload()">Повторить</button>
-      </div>`;
+    console.error('boot failed:', e);
+    const el = document.getElementById('catalogView');
+    if (el) {
+      el.innerHTML = `
+        <div class="empty">
+          <p>Не удалось загрузить каталог.</p>
+          <p style="font-size:11px;opacity:.6;word-break:break-all;margin:8px 0">
+            ${escapeHtml(String(e?.message || e))}
+          </p>
+          <button onclick="location.reload()">Повторить</button>
+        </div>`;
+    }
   }
 }
 
