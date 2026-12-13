@@ -14,7 +14,10 @@
   </header>
 
   <main>
-    <section id="catalogView"></section>
+    <!-- Добавлен текст загрузки по умолчанию -->
+    <section id="catalogView">
+      <p style="text-align:center;padding:20px;color:var(--text);">Загрузка...</p>
+    </section>
 
     <section id="categoryView" class="hidden">
       <button id="categoryBack">← Меню</button>
@@ -79,7 +82,6 @@
       <button id="successClose">Вернуться в каталог</button>
     </section>
 
-    <!-- ===================== ADMIN VIEW ===================== -->
     <section id="adminView" class="hidden">
       <h2>⚙️ Админ-панель</h2>
       <div class="row">
@@ -90,7 +92,6 @@
       <div id="adminProducts"></div>
     </section>
 
-    <!-- ===================== PRODUCT EDIT ===================== -->
     <section id="adminEditView" class="detail hidden">
       <button id="adminEditClose">✕</button>
       <h2 id="adminEditHeading">Товар</h2>
@@ -116,7 +117,6 @@
       <button id="adminNewVariant" class="accent" style="width:100%;margin-top:10px">+ Добавить вариант</button>
     </section>
 
-    <!-- ===================== VARIANT EDIT ===================== -->
     <section id="adminVariantEditView" class="detail hidden">
       <button id="adminVariantClose">✕</button>
       <h2>Вариант</h2>
@@ -155,6 +155,21 @@
     <button id="adminTab" class="hidden">⚙️ Админ</button>
   </nav>
 
-  <script src="app.js"></script>
+  <!-- Перехватчик критических ошибок -->
+  <script>
+    window.onerror = function(msg, url, line) {
+      var el = document.getElementById('catalogView');
+      if (el) {
+        el.innerHTML = '<div style="padding:20px;color:red;">' +
+          '<p><b>Ошибка JavaScript:</b></p>' +
+          '<p>' + msg + ' (строка ' + line + ')</p>' +
+          '<button onclick="location.reload()" style="margin-top:10px;padding:10px;">Обновить</button>' +
+          '</div>';
+      }
+    };
+  </script>
+  
+  <!-- ?v=3 сбрасывает кэш браузера -->
+  <script src="app.js?v=3"></script>
 </body>
 </html>
