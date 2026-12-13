@@ -1,63 +1,65 @@
-const tg = window.Telegram?.WebApp;
-tg?.ready();
-tg?.expand();
+var tg = window.Telegram ? window.Telegram.WebApp : null;
+if (tg) { tg.ready(); tg.expand(); }
 
-const API = 'https://shopped-spb.tecnoakk10.workers.dev';
-const DELIVERY_PRICE = 150;
-const CART_KEY = 'shopped-cart';
+var API = 'https://shopped-spb.tecnoakk10.workers.dev';
+var DELIVERY_PRICE = 150;
+var CART_KEY = 'shopped-cart';
 
-const $ = s => document.querySelector(s);
-const $$ = s => [...document.querySelectorAll(s)];
+var $ = function(s) { return document.querySelector(s); };
+var $$ = function(s) { return [].slice.call(document.querySelectorAll(s)); };
 
-const CATEGORY_NAMES = {
+var CATEGORY_NAMES = {
   energy: '⚡ Энергетики',
   liq: '💧 Жидкости',
   pod: '📱 Под-системы',
 };
 
-const productsById = new Map();
-let products = [];
-let cart = loadCart();
-let currentProduct = null;
-let deliveryType = 'pickup';
-let pickupStation = '';
-let selectedDate = '';
-let selectedTime = '';
+var productsById = new Map();
+var products = [];
+var cart = loadCart();
+var currentProduct = null;
+var deliveryType = 'pickup';
+var pickupStation = '';
+var selectedDate = '';
+var selectedTime = '';
 
-let isAdmin = false;
-let adminFilterCategory = 'all';
+var isAdmin = false;
+var adminFilterCategory = 'all';
 
-const pickupStations = ['Комендантский проспект','Удельная','Пионерская'];
-const metroStations = [
+var pickupStations = ['Комендантский проспект','Удельная','Пионерская'];
+var metroStations = [
   'Автово','Адмиралтейская','Академическая','Балтийская','Василеостровская',
   'Владимирская','Горьковская','Комендантский проспект','Купчино','Ладожская',
   'Московская','Невский проспект','Пионерская','Площадь Восстания',
   'Площадь Ленина','Приморская','Петроградская','Пушкинская','Садовая',
-  'Спасская','Спортивная','Удельная','Фрунзенская','Черная речка','Чкаловская',
+  'Спасская','Спортивная','Удельная','Фрунзенская','Черная речка','Чкаловская'
 ];
 
-const placeholder =
-  'data:image/svg+xml;charset=utf-8,' +
-  encodeURIComponent(
-    '<svg xmlns="http://www.w3.org/2000/svg">' +
-    '<rect width="100%" height="100%" fill="#888" opacity=".15"/></svg>'
-  );
+var placeholder = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(
+  '<svg xmlns="http://www.w3.org/2000/svg"><rect width="100%" height="100%" fill="#888" opacity=".15"/></svg>'
+);
 
-/* Для POST-запросов — Authorization header.
-   Для GET-запросов используем ?init_data=... (не вызывает preflight). */
-const authHeaders = () => {
-  const h = { 'Content-Type': 'application/json' };
-  if (tg?.initData) h.Authorization = `tma ${tg.initData}`;
+function uuid() {
+  if (typeof crypto !== 'undefined' && crypto.randomUUID) return crypto.randomUUID();
+  return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, function(c) {
+    var r = Math.random() * 16 | 0, v = c == 'x' ? r : (r & 0x3 | 0x8);
+    return v.toString(16);
+  });
+}
+
+function authHeaders() {
+  var h = { 'Content-Type': 'application/json' };
+  if (tg && tg.initData) h.Authorization = 'tma ' + tg.initData;
   return h;
-};
+}
 
-const withInit = url => {
-  if (!tg?.initData) return url;
-  const sep = url.includes('?') ? '&' : '?';
-  return `${url}${sep}init_data=${encodeURIComponent(tg.initData)}`;
-};
+function withInit(url) {
+  if (!tg || !tg.initData) return url;
+  var sep = url.indexOf('?') !== -1 ? '&' : '?';
+  return url + sep + 'init_data=' + encodeURIComponent(tg.initData);
+}
 
-function money(v) { return `${Number(v || 0).toLocaleString('ru-RU')} ₽`; }
+function money(v) { return Number(v || 0).toLocaleString('ru-RU') + ' ₽'; }
 
 function imageUrl(v) {
   if (!v) return placeholder;
@@ -66,137 +68,154 @@ function imageUrl(v) {
 }
 
 function escapeHtml(v) {
-  return String(v ?? '').replace(/[&<>"']/g, c => ({
-    '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;',
-  }[c]));
+  return String(v == null ? '' : v).replace(/[&<>"']/g, function(c) {
+    return { '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[c];
+  });
 }
 
-function notify(msg) { tg?.showAlert?.(msg) || alert(msg); }
+function notify(msg) {
+  if (tg && tg.showAlert) tg.showAlert(msg);
+  else alert(msg);
+}
 
 function confirmDialog(msg) {
-  return new Promise(res => {
-    if (tg?.showConfirm) tg.showConfirm(msg, res);
+  return new Promise(function(res) {
+    if (tg && tg.showConfirm) tg.showConfirm(msg, res);
     else res(confirm(msg));
   });
 }
 
 function loadCart() {
   try {
-    const v = JSON.parse(localStorage.getItem(CART_KEY));
+    var v = JSON.parse(localStorage.getItem(CART_KEY));
     if (!v || typeof v !== 'object') return {};
-    return Object.fromEntries(
-      Object.entries(v)
-        .map(([id, q]) => [id, Math.floor(Number(q))])
-        .filter(([, q]) => q > 0 && q <= 999)
-    );
-  } catch { return {}; }
+    var res = {};
+    for (var id in v) {
+      var q = Math.floor(Number(v[id]));
+      if (q > 0 && q <= 999) res[id] = q;
+    }
+    return res;
+  } catch (e) { return {}; }
 }
+
 function saveCart() { localStorage.setItem(CART_KEY, JSON.stringify(cart)); }
 
 function show(view) {
-  const views = ['catalog','category','cart','checkout','success','admin'];
-  for (const v of views) {
-    const el = $(`#${v}View`);
-    if (el) el.classList.toggle('hidden', v !== view);
+  var views = ['catalog','category','cart','checkout','success','admin'];
+  for (var i = 0; i < views.length; i++) {
+    var el = $('#' + views[i] + 'View');
+    if (el) el.classList.toggle('hidden', views[i] !== view);
   }
-  const showBar = ['catalog','cart','admin'].includes(view);
-  $('#header')?.classList.toggle('hidden', !showBar);
-  $('#tabs')?.classList.toggle('hidden', !showBar);
+  var showBar = ['catalog','cart','admin'].indexOf(view) !== -1;
+  var h = $('#header');
+  if (h) h.classList.toggle('hidden', !showBar);
+  var t = $('#tabs');
+  if (t) t.classList.toggle('hidden', !showBar);
   window.scrollTo(0, 0);
 }
 
 function getProduct(id) { return productsById.get(Number(id)); }
-function variants(p) { return Array.isArray(p?.variants) ? p.variants : []; }
-function makeCartId(pid, vid = '') {
-  return vid === '' ? String(pid) : `${pid}:${vid}`;
-}
+function variants(p) { return (p && Array.isArray(p.variants)) ? p.variants : []; }
+function makeCartId(pid, vid) { return vid === undefined || vid === '' ? String(pid) : pid + ':' + vid; }
+
 function parseCartId(id) {
-  const [pid, vid] = String(id).split(':');
-  const product = getProduct(pid);
+  var parts = String(id).split(':');
+  var product = getProduct(parts[0]);
   if (!product) return null;
-  if (!vid) return { product, variant: null };
-  const variant = variants(product).find(v => String(v.id) === vid);
-  return variant ? { product, variant } : null;
+  if (!parts[1]) return { product: product, variant: null };
+  var list = variants(product);
+  for (var i = 0; i < list.length; i++) {
+    if (String(list[i].id) === parts[1]) return { product: product, variant: list[i] };
+  }
+  return null;
 }
+
 function stock(item) {
   return item.variant ? Number(item.variant.stock || 0) : Number(item.product.stock || 0);
 }
+
 function cartEntries() {
-  return Object.entries(cart).map(([id, qty]) => {
-    const item = parseCartId(id);
-    if (!item) return null;
-    return {
-      id, qty, ...item,
-      title: item.variant ? `${item.product.title} — ${item.variant.title}` : item.product.title,
-      image: item.variant?.image || item.product.image,
+  var res = [];
+  for (var id in cart) {
+    var item = parseCartId(id);
+    if (!item) continue;
+    res.push({
+      id: id, qty: cart[id], product: item.product, variant: item.variant,
+      title: item.variant ? item.product.title + ' — ' + item.variant.title : item.product.title,
+      image: (item.variant && item.variant.image) || item.product.image,
       price: item.product.price,
-    };
-  }).filter(Boolean);
+    });
+  }
+  return res;
 }
+
 function total() {
-  return cartEntries().reduce((s, i) => s + i.price * i.qty, 0);
+  var sum = 0;
+  var items = cartEntries();
+  for (var i = 0; i < items.length; i++) sum += items[i].price * items[i].qty;
+  return sum;
 }
+
 function updateBadge() {
-  const n = cartEntries().reduce((s, i) => s + i.qty, 0);
-  const el = $('#cartBadge');
-  if (el) el.textContent = n ? String(n) : '';
+  var count = 0;
+  var items = cartEntries();
+  for (var i = 0; i < items.length; i++) count += items[i].qty;
+  var el = $('#cartBadge');
+  if (el) el.textContent = count ? String(count) : '';
 }
 
 async function loadProducts() {
-  const url = withInit(`${API}/products`);
-
-  let response;
+  var url = withInit(API + '/products');
+  var response;
+  
   try {
-    response = await fetch(url, { cache: 'no-store' });
+    // Таймаут на случай, если сервер не отвечает
+    var controller = new AbortController();
+    var timeoutId = setTimeout(function() { controller.abort(); }, 10000);
+    
+    response = await fetch(url, { cache: 'no-store', signal: controller.signal });
+    clearTimeout(timeoutId);
   } catch (e) {
-    // fetch() сам упал → сеть / CORS / неверный URL
-    throw new Error(
-      `network_error [${e.message}] → проверьте CORS-заголовки на worker`
-    );
+    throw new Error('network_error [' + e.message + '] — проверьте CORS на worker');
   }
 
   if (!response.ok) {
-    let body = '';
-    try { body = await response.text(); } catch {}
-    throw new Error(
-      `products_${response.status} ${body.slice(0, 300)}`
-    );
+    var body = '';
+    try { body = await response.text(); } catch (e) {}
+    throw new Error('products_' + response.status + ' ' + body.slice(0, 100));
   }
 
-  const data = await response.json();
+  var data = await response.json();
   if (!Array.isArray(data)) throw new Error('invalid_products');
 
-  products = data.map(p => ({
-    ...p,
-    id: Number(p.id),
-    price: Number(p.price || 0),
-    stock: Math.max(0, Number(p.stock || 0)),
-    sortOrder: Number(p.sortOrder || 0),
-    purchasePrice: p.purchasePrice != null ? Number(p.purchasePrice) : undefined,
-    variants: Array.isArray(p.variants)
-      ? p.variants.map(v => ({
-          ...v,
+  products = data.map(function(p) {
+    return {
+      id: Number(p.id),
+      category: p.category,
+      title: p.title,
+      image: p.image,
+      price: Number(p.price || 0),
+      desc: p.desc,
+      fullDesc: p.fullDesc,
+      stock: Math.max(0, Number(p.stock || 0)),
+      sortOrder: Number(p.sortOrder || 0),
+      purchasePrice: p.purchasePrice != null ? Number(p.purchasePrice) : undefined,
+      variants: Array.isArray(p.variants) ? p.variants.map(function(v) {
+        return {
           id: Number(v.id),
+          title: v.title,
+          image: v.image,
           stock: Math.max(0, Number(v.stock || 0)),
-          sortOrder: Number(v.sortOrder || 0),
-        }))
-      : null,
-  }));
+          sortOrder: Number(v.sortOrder || 0)
+        };
+      }) : null
+    };
+  });
 
   productsById.clear();
-  for (const p of products) productsById.set(p.id, p);
+  for (var i = 0; i < products.length; i++) productsById.set(products[i].id, products[i]);
 
-  for (const id of Object.keys(cart)) {
-    if (!parseCartId(id)) delete cart[id];
-  }
-  saveCart();
-  updateBadge();
-}
-
-  productsById.clear();
-  for (const p of products) productsById.set(p.id, p);
-
-  for (const id of Object.keys(cart)) {
+  for (var id in cart) {
     if (!parseCartId(id)) delete cart[id];
   }
   saveCart();
@@ -204,108 +223,119 @@ async function loadProducts() {
 }
 
 async function checkAdmin() {
-  const tab = document.getElementById('adminTab');
-  if (!tab) return; // не падаем, если HTML старый
-
-  if (!tg?.initData) {
+  var tab = document.getElementById('adminTab');
+  if (!tab) return;
+  if (!tg || !tg.initData) {
     isAdmin = false;
     tab.classList.add('hidden');
     return;
   }
-
   try {
-    const r = await fetch(withInit(`${API}/me`));
-    if (!r.ok) throw new Error(`me_${r.status}`);
-    const d = await r.json();
-    isAdmin = d.isAdmin === true;
+    var r = await fetch(withInit(API + '/me'));
+    if (r.ok) {
+      var d = await r.json();
+      isAdmin = d.isAdmin === true;
+    }
   } catch (e) {
     console.warn('checkAdmin:', e);
     isAdmin = false;
   }
-
   tab.classList.toggle('hidden', !isAdmin);
 }
 
-/* ====== CATALOG ====== */
 function renderCatalog() {
-  const groups = {};
-  for (const p of products) (groups[p.category] ||= []).push(p);
+  var groups = {};
+  for (var i = 0; i < products.length; i++) {
+    var p = products[i];
+    if (!groups[p.category]) groups[p.category] = [];
+    groups[p.category].push(p);
+  }
 
-  $('#catalogView').innerHTML = `
-    <div class="categories">
-      ${Object.entries(groups).map(([id, items]) => `
-        <button data-category="${escapeHtml(id)}">
-          ${escapeHtml(CATEGORY_NAMES[id] || id)}
-          <small>${items.length} товаров</small>
-        </button>
-      `).join('')}
-    </div>
-  `;
+  var html = '<div class="categories">';
+  for (var id in groups) {
+    var items = groups[id];
+    html += '<button data-category="' + escapeHtml(id) + '">' +
+            escapeHtml(CATEGORY_NAMES[id] || id) +
+            '<small>' + items.length + ' товаров</small></button>';
+  }
+  html += '</div>';
+  $('#catalogView').innerHTML = html;
 }
 
 function renderCategory(id) {
   $('#categoryTitle').textContent = CATEGORY_NAMES[id] || id;
-  $('#products').innerHTML = products
-    .filter(p => p.category === id)
-    .map(p => {
-      const list = variants(p);
-      const q = list.length ? list.reduce((s, v) => s + v.stock, 0) : p.stock;
-      return `
-        <article class="product" data-product="${p.id}">
-          <img src="${imageUrl(p.image)}" alt="">
-          <b>${escapeHtml(p.title)}</b>
-          <small>${escapeHtml(p.desc || '')}</small>
-          <span>${q ? `В наличии: ${q}` : 'Нет в наличии'}</span>
-          <strong>${money(p.price)}</strong>
-          <button data-add="${p.id}" ${q ? '' : 'disabled'}>+</button>
-        </article>`;
-    }).join('');
+  var list = products.filter(function(p) { return p.category === id; });
+  
+  var html = '';
+  for (var i = 0; i < list.length; i++) {
+    var p = list[i];
+    var vList = variants(p);
+    var q = 0;
+    if (vList.length) {
+      for (var j = 0; j < vList.length; j++) q += vList[j].stock;
+    } else {
+      q = p.stock;
+    }
+    
+    html += '<article class="product" data-product="' + p.id + '">' +
+            '<img src="' + imageUrl(p.image) + '" alt="">' +
+            '<b>' + escapeHtml(p.title) + '</b>' +
+            '<small>' + escapeHtml(p.desc || '') + '</small>' +
+            '<span>' + (q ? 'В наличии: ' + q : 'Нет в наличии') + '</span>' +
+            '<strong>' + money(p.price) + '</strong>' +
+            '<button data-add="' + p.id + '" ' + (q ? '' : 'disabled') + '>+</button>' +
+            '</article>';
+  }
+  $('#products').innerHTML = html;
 }
 
-/* ====== CART ====== */
 function renderCart() {
-  const entries = cartEntries();
+  var entries = cartEntries();
   $('#cartEmpty').classList.toggle('hidden', entries.length > 0);
   $('#cartFooter').classList.toggle('hidden', entries.length === 0);
   $('#cartTotal').textContent = money(total());
 
-  $('#cartItems').innerHTML = entries.map(item => `
-    <div class="cart-item">
-      <img src="${imageUrl(item.image)}" alt="">
-      <div>
-        <b>${escapeHtml(item.title)}</b>
-        <small>${money(item.price)} × ${item.qty}</small>
-        <div>
-          <button data-minus="${escapeHtml(item.id)}">−</button>
-          ${item.qty}
-          <button data-plus="${escapeHtml(item.id)}" ${item.qty >= stock(item) ? 'disabled' : ''}>+</button>
-        </div>
-      </div>
-      <strong>${money(item.price * item.qty)}</strong>
-    </div>
-  `).join('');
+  var html = '';
+  for (var i = 0; i < entries.length; i++) {
+    var item = entries[i];
+    html += '<div class="cart-item">' +
+            '<img src="' + imageUrl(item.image) + '" alt="">' +
+            '<div>' +
+            '<b>' + escapeHtml(item.title) + '</b>' +
+            '<small>' + money(item.price) + ' × ' + item.qty + '</small>' +
+            '<div>' +
+            '<button data-minus="' + escapeHtml(item.id) + '">−</button>' +
+            item.qty +
+            '<button data-plus="' + escapeHtml(item.id) + '" ' + (item.qty >= stock(item) ? 'disabled' : '') + '>+</button>' +
+            '</div></div>' +
+            '<strong>' + money(item.price * item.qty) + '</strong>' +
+            '</div>';
+  }
+  $('#cartItems').innerHTML = html;
   updateBadge();
 }
 
 function addToCart(id) {
-  const item = parseCartId(id);
+  var item = parseCartId(id);
   if (!item) return;
-  const cur = cart[id] || 0;
-  const avail = stock(item);
+  var cur = cart[id] || 0;
+  var avail = stock(item);
   if (!avail) return notify('Товар закончился.');
-  if (cur >= avail) return notify(`В наличии только ${avail} шт.`);
+  if (cur >= avail) return notify('В наличии только ' + avail + ' шт.');
   cart[id] = cur + 1;
   saveCart();
   renderCart();
 }
 
-/* ====== DETAIL ====== */
 function updateBackdrop() {
-  const anyOpen =
-    !$('#detailView')?.classList.contains('hidden') ||
-    !$('#adminEditView')?.classList.contains('hidden') ||
-    !$('#adminVariantEditView')?.classList.contains('hidden');
-  $('#detailBackdrop')?.classList.toggle('hidden', !anyOpen);
+  var detail = $('#detailView');
+  var adminEdit = $('#adminEditView');
+  var adminVar = $('#adminVariantEditView');
+  var anyOpen = (detail && !detail.classList.contains('hidden')) ||
+                (adminEdit && !adminEdit.classList.contains('hidden')) ||
+                (adminVar && !adminVar.classList.contains('hidden'));
+  var backdrop = $('#detailBackdrop');
+  if (backdrop) backdrop.classList.toggle('hidden', !anyOpen);
 }
 
 function openDetail(id) {
@@ -316,16 +346,19 @@ function openDetail(id) {
   $('#detailDescription').textContent = currentProduct.fullDesc || currentProduct.desc || '';
   $('#detailImage').src = imageUrl(currentProduct.image);
 
-  const list = variants(currentProduct);
-  $('#detailStock').textContent = list.length
-    ? `В наличии: ${list.reduce((s, v) => s + v.stock, 0)}`
-    : `В наличии: ${currentProduct.stock}`;
+  var list = variants(currentProduct);
+  var html = '';
+  var totalStock = 0;
+  for (var i = 0; i < list.length; i++) {
+    var v = list[i];
+    totalStock += v.stock;
+    html += '<button class="variant" data-variant="' + v.id + '" ' + (v.stock ? '' : 'disabled') + '>' +
+            escapeHtml(v.title) + ' — ' + v.stock + ' шт.' +
+            '</button>';
+  }
 
-  $('#detailVariants').innerHTML = list.map(v => `
-    <button class="variant" data-variant="${v.id}" ${v.stock ? '' : 'disabled'}>
-      ${escapeHtml(v.title)} — ${v.stock} шт.
-    </button>
-  `).join('');
+  $('#detailStock').textContent = list.length ? 'В наличии: ' + totalStock : 'В наличии: ' + currentProduct.stock;
+  $('#detailVariants').innerHTML = html;
 
   $('#detailAdd').classList.toggle('hidden', list.length > 0);
   $('#detailAdd').disabled = !list.length && currentProduct.stock <= 0;
@@ -333,13 +366,13 @@ function openDetail(id) {
   $('#detailView').classList.remove('hidden');
   updateBackdrop();
 }
+
 function closeDetail() {
   $('#detailView').classList.add('hidden');
   currentProduct = null;
   updateBackdrop();
 }
 
-/* ====== CHECKOUT ====== */
 function initCheckout() {
   deliveryType = 'pickup';
   pickupStation = '';
@@ -351,25 +384,33 @@ function initCheckout() {
   $('#promo').value = '';
   $('#metro').value = '';
 
-  $('#pickupStations').innerHTML = pickupStations.map(s =>
-    `<button data-pickup="${escapeHtml(s)}">${escapeHtml(s)}</button>`
-  ).join('');
-  $('#metroList').innerHTML = metroStations.map(s =>
-    `<option value="${escapeHtml(s)}">`
-  ).join('');
+  var phtml = '';
+  for (var i = 0; i < pickupStations.length; i++) {
+    phtml += '<button data-pickup="' + escapeHtml(pickupStations[i]) + '">' + escapeHtml(pickupStations[i]) + '</button>';
+  }
+  $('#pickupStations').innerHTML = phtml;
 
-  $('#dates').innerHTML = [0,1,2,3,4,5,6].map(off => {
-    const d = new Date();
-    d.setDate(d.getDate() + off);
-    const v = d.toLocaleDateString('ru-RU').slice(0, 5);
-    return `<button class="${off === 0 ? 'active' : ''}" data-date="${v}">${v}</button>`;
-  }).join('');
+  var mhtml = '';
+  for (var i = 0; i < metroStations.length; i++) {
+    mhtml += '<option value="' + escapeHtml(metroStations[i]) + '">';
+  }
+  $('#metroList').innerHTML = mhtml;
 
-  $('#times').innerHTML = [
-    '16:00 – 16:30','16:30 – 17:00','17:00 – 17:30','17:30 – 18:00',
-    '18:00 – 18:30','18:30 – 19:00','19:00 – 19:30','19:30 – 20:00',
-    '20:00 – 20:30','20:30 – 21:00',
-  ].map(t => `<button data-time="${t}">${t}</button>`).join('');
+  var dhtml = '';
+  for (var i = 0; i < 7; i++) {
+    var d = new Date();
+    d.setDate(d.getDate() + i);
+    var v = d.toLocaleDateString('ru-RU').slice(0, 5);
+    dhtml += '<button class="' + (i === 0 ? 'active' : '') + '" data-date="' + v + '">' + v + '</button>';
+  }
+  $('#dates').innerHTML = dhtml;
+
+  var times = ['16:00 – 16:30','16:30 – 17:00','17:00 – 17:30','17:30 – 18:00','18:00 – 18:30','18:30 – 19:00','19:00 – 19:30','19:30 – 20:00','20:00 – 20:30','20:30 – 21:00'];
+  var thtml = '';
+  for (var i = 0; i < times.length; i++) {
+    thtml += '<button data-time="' + times[i] + '">' + times[i] + '</button>';
+  }
+  $('#times').innerHTML = thtml;
 
   $('[data-delivery="pickup"]').classList.add('active');
   $('[data-delivery="delivery"]').classList.remove('active');
@@ -379,61 +420,62 @@ function initCheckout() {
 }
 
 function updateSummary() {
-  const del = deliveryType === 'delivery' ? DELIVERY_PRICE : 0;
+  var del = deliveryType === 'delivery' ? DELIVERY_PRICE : 0;
   $('#summaryItems').textContent = money(total());
   $('#summaryDelivery').textContent = del ? money(del) : 'Бесплатно';
   $('#summaryTotal').textContent = money(total() + del);
 }
 
 function formatPhone(v) {
-  let d = String(v || '').replace(/\D/g, '');
-  if (d.startsWith('8')) d = '7' + d.slice(1);
-  if (!d.startsWith('7')) d = '7' + d;
+  var d = String(v || '').replace(/\D/g, '');
+  if (d.indexOf('8') === 0) d = '7' + d.slice(1);
+  if (d.indexOf('7') !== 0) d = '7' + d;
   d = d.slice(0, 11);
-  let r = '+7';
-  if (d.length > 1) r += ` ${d.slice(1, 4)}`;
-  if (d.length > 4) r += ` ${d.slice(4, 7)}`;
-  if (d.length > 7) r += `-${d.slice(7, 9)}`;
-  if (d.length > 9) r += `-${d.slice(9, 11)}`;
+  var r = '+7';
+  if (d.length > 1) r += ' ' + d.slice(1, 4);
+  if (d.length > 4) r += ' ' + d.slice(4, 7);
+  if (d.length > 7) r += '-' + d.slice(7, 9);
+  if (d.length > 9) r += '-' + d.slice(9, 11);
   return r;
 }
 
 async function sendOrder() {
-  const phone = $('#phone').value.trim();
-  const metro = $('#metro').value.trim();
+  var phone = $('#phone').value.trim();
+  var metro = $('#metro').value.trim();
 
   if (deliveryType === 'pickup' && !pickupStation) return notify('Выберите станцию самовывоза.');
-  if (deliveryType === 'delivery' && !metroStations.includes(metro)) return notify('Выберите станцию метро.');
+  if (deliveryType === 'delivery' && metroStations.indexOf(metro) === -1) return notify('Выберите станцию метро.');
   if (phone.replace(/\D/g, '').length !== 11) return notify('Введите корректный номер.');
   if (!selectedDate || !selectedTime) return notify('Выберите дату и время.');
 
-  const entries = cartEntries();
+  var entries = cartEntries();
   if (!entries.length) return notify('Корзина пуста.');
 
-  const requestId = crypto.randomUUID();
-  const button = $('#confirmOrder');
+  var requestId = uuid();
+  var button = $('#confirmOrder');
   button.disabled = true;
   button.textContent = 'Отправка…';
 
   try {
-    const response = await fetch(`${API}/order`, {
+    var response = await fetch(API + '/order', {
       method: 'POST',
       headers: authHeaders(),
       body: JSON.stringify({
-        requestId,
-        items: entries.map(i => ({
-          productId: i.product.id,
-          variantId: i.variant?.id || '',
-          qty: i.qty,
-        })),
-        deliveryType, pickupStation, metro,
-        date: selectedDate, time: selectedTime,
-        phone,
+        requestId: requestId,
+        items: entries.map(function(i) {
+          return { productId: i.product.id, variantId: (i.variant && i.variant.id) || '', qty: i.qty };
+        }),
+        deliveryType: deliveryType,
+        pickupStation: pickupStation,
+        metro: metro,
+        date: selectedDate,
+        time: selectedTime,
+        phone: phone,
         comment: $('#comment').value.trim(),
-        promo: $('#promo').value.trim(),
-      }),
+        promo: $('#promo').value.trim()
+      })
     });
-    const result = await response.json();
+    var result = await response.json();
 
     if (!response.ok || !result.ok) {
       if (result.error === 'insufficient_stock') {
@@ -443,7 +485,7 @@ async function sendOrder() {
       } else if (result.error === 'invalid_init_data' || result.error === 'init_data_required') {
         notify('Переоткройте приложение Telegram.');
       } else {
-        notify(`Не удалось оформить заказ (${result.error || response.status}).`);
+        notify('Не удалось оформить заказ (' + (result.error || response.status) + ').');
       }
       return;
     }
@@ -464,47 +506,50 @@ async function sendOrder() {
 
 /* ====== ADMIN ====== */
 function renderAdmin() {
-  const categories = [...new Set(products.map(p => p.category))];
-  $('#adminFilter').innerHTML = [
-    `<button data-admin-filter="all" class="${adminFilterCategory === 'all' ? 'active' : ''}">Все (${products.length})</button>`,
-    ...categories.map(cat => {
-      const count = products.filter(p => p.category === cat).length;
-      return `<button data-admin-filter="${escapeHtml(cat)}" class="${adminFilterCategory === cat ? 'active' : ''}">${escapeHtml(CATEGORY_NAMES[cat] || cat)} (${count})</button>`;
-    }),
-  ].join('');
+  var cats = [];
+  for (var i = 0; i < products.length; i++) {
+    if (cats.indexOf(products[i].category) === -1) cats.push(products[i].category);
+  }
 
-  const list = adminFilterCategory === 'all'
-    ? products
-    : products.filter(p => p.category === adminFilterCategory);
+  var fhtml = '<button data-admin-filter="all" class="' + (adminFilterCategory === 'all' ? 'active' : '') + '">Все (' + products.length + ')</button>';
+  for (var i = 0; i < cats.length; i++) {
+    var c = cats[i];
+    var count = products.filter(function(p) { return p.category === c; }).length;
+    fhtml += '<button data-admin-filter="' + escapeHtml(c) + '" class="' + (adminFilterCategory === c ? 'active' : '') + '">' + escapeHtml(CATEGORY_NAMES[c] || c) + ' (' + count + ')</button>';
+  }
+  $('#adminFilter').innerHTML = fhtml;
 
-  $('#adminProducts').innerHTML = list.length
-    ? list.map(p => `
-        <div class="admin-product" data-admin-product="${p.id}">
-          <img src="${imageUrl(p.image)}" alt="">
-          <div class="admin-product-info">
-            <b>${escapeHtml(p.title)}</b>
-            <small>${escapeHtml(p.category)} | Остаток: ${p.stock}${p.variants ? ` | Вариантов: ${p.variants.length}` : ''}</small>
-            <small>${p.purchasePrice != null ? `Закупка: ${money(p.purchasePrice)} | ` : ''}Продажа: ${money(p.price)}</small>
-          </div>
-          <button data-admin-edit="${p.id}" title="Редактировать">✎</button>
-        </div>`).join('')
-    : '<div class="empty"><p>Нет товаров</p></div>';
+  var list = adminFilterCategory === 'all' ? products : products.filter(function(p) { return p.category === adminFilterCategory; });
+  var html = '';
+  for (var i = 0; i < list.length; i++) {
+    var p = list[i];
+    html += '<div class="admin-product" data-admin-product="' + p.id + '">' +
+            '<img src="' + imageUrl(p.image) + '" alt="">' +
+            '<div class="admin-product-info">' +
+            '<b>' + escapeHtml(p.title) + '</b>' +
+            '<small>' + escapeHtml(p.category) + ' | Остаток: ' + p.stock + (p.variants ? ' | Вариантов: ' + p.variants.length : '') + '</small>' +
+            '<small>' + (p.purchasePrice != null ? 'Закупка: ' + money(p.purchasePrice) + ' | ' : '') + 'Продажа: ' + money(p.price) + '</small>' +
+            '</div>' +
+            '<button data-admin-edit="' + p.id + '" title="Редактировать">✎</button>' +
+            '</div>';
+  }
+  $('#adminProducts').innerHTML = html || '<div class="empty"><p>Нет товаров</p></div>';
 }
 
 function openAdminEdit(id) {
-  const p = id ? getProduct(id) : null;
-  const form = $('#adminEditForm');
+  var p = id ? getProduct(id) : null;
+  var form = $('#adminEditForm');
   form.reset();
-  form.id.value = p?.id || '';
-  form.category.value = p?.category || '';
-  form.title.value = p?.title || '';
-  form.image.value = p?.image || '';
-  form.purchasePrice.value = p?.purchasePrice ?? 0;
-  form.price.value = p?.price ?? 0;
-  form.desc.value = p?.desc || '';
-  form.fullDesc.value = p?.fullDesc || '';
-  form.stock.value = p?.stock ?? 0;
-  form.sortOrder.value = p?.sortOrder ?? 0;
+  form.id.value = p ? p.id : '';
+  form.category.value = p ? p.category : '';
+  form.title.value = p ? p.title : '';
+  form.image.value = p ? p.image : '';
+  form.purchasePrice.value = p ? (p.purchasePrice != null ? p.purchasePrice : 0) : 0;
+  form.price.value = p ? p.price : 0;
+  form.desc.value = p ? p.desc : '';
+  form.fullDesc.value = p ? p.fullDesc : '';
+  form.stock.value = p ? p.stock : 0;
+  form.sortOrder.value = p ? p.sortOrder : 0;
 
   $('#adminEditHeading').textContent = p ? 'Редактирование товара' : 'Новый товар';
   $('#adminDeleteProduct').classList.toggle('hidden', !p);
@@ -515,44 +560,52 @@ function openAdminEdit(id) {
   $('#adminEditView').classList.remove('hidden');
   updateBackdrop();
 }
+
 function closeAdminEdit() {
   $('#adminEditView').classList.add('hidden');
   updateBackdrop();
 }
+
 function renderAdminVariants(product) {
   if (!product) {
     $('#adminVariantList').innerHTML = '<p class="hint">Сначала сохраните товар</p>';
     return;
   }
-  const list = variants(product);
-  $('#adminVariantList').innerHTML = list.length
-    ? list.map(v => `
-        <div class="admin-variant">
-          <div>
-            <b>${escapeHtml(v.title)}</b>
-            <small>Остаток: ${v.stock}</small>
-          </div>
-          <button data-admin-edit-variant="${v.id}" title="Редактировать">✎</button>
-        </div>`).join('')
-    : '<p class="hint">Нет вариантов</p>';
+  var list = variants(product);
+  var html = '';
+  for (var i = 0; i < list.length; i++) {
+    var v = list[i];
+    html += '<div class="admin-variant">' +
+            '<div><b>' + escapeHtml(v.title) + '</b><small>Остаток: ' + v.stock + '</small></div>' +
+            '<button data-admin-edit-variant="' + v.id + '" title="Редактировать">✎</button>' +
+            '</div>';
+  }
+  $('#adminVariantList').innerHTML = html || '<p class="hint">Нет вариантов</p>';
 }
 
 function openVariantEdit(productId, variantId) {
-  const p = getProduct(productId);
+  var p = getProduct(productId);
   if (!p) return;
-  const v = variantId ? variants(p).find(x => x.id === Number(variantId)) : null;
-  const form = $('#adminVariantForm');
+  var v = null;
+  if (variantId) {
+    var list = variants(p);
+    for (var i = 0; i < list.length; i++) {
+      if (list[i].id === Number(variantId)) { v = list[i]; break; }
+    }
+  }
+  var form = $('#adminVariantForm');
   form.reset();
-  form.id.value = v?.id || '';
+  form.id.value = v ? v.id : '';
   form.productId.value = productId;
-  form.title.value = v?.title || '';
-  form.image.value = v?.image || '';
-  form.stock.value = v?.stock ?? 0;
-  form.sortOrder.value = v?.sortOrder ?? 0;
+  form.title.value = v ? v.title : '';
+  form.image.value = v ? v.image : '';
+  form.stock.value = v ? v.stock : 0;
+  form.sortOrder.value = v ? v.sortOrder : 0;
   $('#adminDeleteVariant').classList.toggle('hidden', !v);
   $('#adminVariantEditView').classList.remove('hidden');
   updateBackdrop();
 }
+
 function closeVariantEdit() {
   $('#adminVariantEditView').classList.add('hidden');
   updateBackdrop();
@@ -560,11 +613,11 @@ function closeVariantEdit() {
 
 async function saveAdminProduct(event) {
   event.preventDefault();
-  const form = event.target;
-  const id = form.id.value ? Number(form.id.value) : null;
-  const payload = {
+  var form = event.target;
+  var id = form.id.value ? Number(form.id.value) : null;
+  var payload = {
     action: id ? 'update' : 'create',
-    id,
+    id: id,
     category: form.category.value.trim(),
     title: form.title.value.trim(),
     image: form.image.value.trim(),
@@ -573,25 +626,19 @@ async function saveAdminProduct(event) {
     desc: form.desc.value,
     fullDesc: form.fullDesc.value,
     stock: Number(form.stock.value) || 0,
-    sortOrder: Number(form.sortOrder.value) || 0,
+    sortOrder: Number(form.sortOrder.value) || 0
   };
-
-  const btn = form.querySelector('button[type="submit"]');
+  var btn = form.querySelector('button[type="submit"]');
   btn.disabled = true;
   try {
-    const r = await fetch(`${API}/admin/product`, {
-      method: 'POST',
-      headers: authHeaders(),
-      body: JSON.stringify(payload),
-    });
-    const res = await r.json();
+    var r = await fetch(API + '/admin/product', { method: 'POST', headers: authHeaders(), body: JSON.stringify(payload) });
+    var res = await r.json();
     if (!res.ok) return notify(res.error || 'Ошибка сохранения');
     await loadProducts();
     closeAdminEdit();
     renderAdmin();
     notify('Сохранено');
   } catch (e) {
-    console.error(e);
     notify('Ошибка соединения');
   } finally {
     btn.disabled = false;
@@ -599,55 +646,45 @@ async function saveAdminProduct(event) {
 }
 
 async function deleteAdminProduct() {
-  const id = Number($('#adminEditForm').id.value);
+  var id = Number($('#adminEditForm').id.value);
   if (!id) return;
   if (!await confirmDialog('Удалить товар и все его варианты?')) return;
   try {
-    const r = await fetch(`${API}/admin/product`, {
-      method: 'POST',
-      headers: authHeaders(),
-      body: JSON.stringify({ action: 'delete', id }),
-    });
-    const res = await r.json();
+    var r = await fetch(API + '/admin/product', { method: 'POST', headers: authHeaders(), body: JSON.stringify({ action: 'delete', id: id }) });
+    var res = await r.json();
     if (!res.ok) return notify(res.error || 'Ошибка удаления');
     await loadProducts();
     closeAdminEdit();
     renderAdmin();
   } catch (e) {
-    console.error(e);
     notify('Ошибка соединения');
   }
 }
 
 async function saveAdminVariant(event) {
   event.preventDefault();
-  const form = event.target;
-  const id = form.id.value ? Number(form.id.value) : null;
-  const payload = {
+  var form = event.target;
+  var id = form.id.value ? Number(form.id.value) : null;
+  var payload = {
     action: id ? 'update' : 'create',
-    id,
+    id: id,
     productId: Number(form.productId.value),
     title: form.title.value.trim(),
     image: form.image.value.trim(),
     stock: Number(form.stock.value) || 0,
-    sortOrder: Number(form.sortOrder.value) || 0,
+    sortOrder: Number(form.sortOrder.value) || 0
   };
-  const btn = form.querySelector('button[type="submit"]');
+  var btn = form.querySelector('button[type="submit"]');
   btn.disabled = true;
   try {
-    const r = await fetch(`${API}/admin/variant`, {
-      method: 'POST',
-      headers: authHeaders(),
-      body: JSON.stringify(payload),
-    });
-    const res = await r.json();
+    var r = await fetch(API + '/admin/variant', { method: 'POST', headers: authHeaders(), body: JSON.stringify(payload) });
+    var res = await r.json();
     if (!res.ok) return notify(res.error || 'Ошибка сохранения');
     await loadProducts();
     closeVariantEdit();
     openAdminEdit(payload.productId);
     renderAdmin();
   } catch (e) {
-    console.error(e);
     notify('Ошибка соединения');
   } finally {
     btn.disabled = false;
@@ -655,204 +692,170 @@ async function saveAdminVariant(event) {
 }
 
 async function deleteAdminVariant() {
-  const form = $('#adminVariantForm');
-  const id = Number(form.id.value);
-  const productId = Number(form.productId.value);
+  var form = $('#adminVariantForm');
+  var id = Number(form.id.value);
+  var productId = Number(form.productId.value);
   if (!id) return;
   if (!await confirmDialog('Удалить вариант?')) return;
   try {
-    const r = await fetch(`${API}/admin/variant`, {
-      method: 'POST',
-      headers: authHeaders(),
-      body: JSON.stringify({ action: 'delete', id }),
-    });
-    const res = await r.json();
+    var r = await fetch(API + '/admin/variant', { method: 'POST', headers: authHeaders(), body: JSON.stringify({ action: 'delete', id: id }) });
+    var res = await r.json();
     if (!res.ok) return notify(res.error || 'Ошибка удаления');
     await loadProducts();
     closeVariantEdit();
     openAdminEdit(productId);
     renderAdmin();
   } catch (e) {
-    console.error(e);
     notify('Ошибка соединения');
   }
 }
 
 /* ====== EVENTS ====== */
-$('#catalogView').addEventListener('click', e => {
-  const btn = e.target.closest('[data-category]');
-  if (!btn) return;
-  renderCategory(btn.dataset.category);
-  show('category');
+$('#catalogView').addEventListener('click', function(e) {
+  var btn = e.target.closest('[data-category]');
+  if (btn) { renderCategory(btn.dataset.category); show('category'); }
 });
-
-$('#products').addEventListener('click', e => {
-  const add = e.target.closest('[data-add]');
-  const prod = e.target.closest('[data-product]');
+$('#products').addEventListener('click', function(e) {
+  var add = e.target.closest('[data-add]');
+  var prod = e.target.closest('[data-product]');
   if (add) {
-    const item = getProduct(add.dataset.add);
+    var item = getProduct(add.dataset.add);
     if (variants(item).length) openDetail(item.id);
     else addToCart(makeCartId(item.id));
     return;
   }
   if (prod) openDetail(prod.dataset.product);
 });
-
-$('#detailAdd').addEventListener('click', () => {
+$('#detailAdd').addEventListener('click', function() {
   if (!currentProduct) return;
   addToCart(makeCartId(currentProduct.id));
   closeDetail();
 });
-$('#detailVariants').addEventListener('click', e => {
-  const btn = e.target.closest('[data-variant]');
+$('#detailVariants').addEventListener('click', function(e) {
+  var btn = e.target.closest('[data-variant]');
   if (!btn || !currentProduct) return;
   addToCart(makeCartId(currentProduct.id, btn.dataset.variant));
   closeDetail();
 });
 $('#detailClose').addEventListener('click', closeDetail);
-$('#detailBackdrop').addEventListener('click', () => {
-  closeDetail();
-  closeAdminEdit();
-  closeVariantEdit();
-});
+$('#detailBackdrop').addEventListener('click', function() { closeDetail(); closeAdminEdit(); closeVariantEdit(); });
 
-$('#cartItems').addEventListener('click', e => {
-  const plus = e.target.closest('[data-plus]');
-  const minus = e.target.closest('[data-minus]');
+$('#cartItems').addEventListener('click', function(e) {
+  var plus = e.target.closest('[data-plus]');
+  var minus = e.target.closest('[data-minus]');
   if (plus) addToCart(plus.dataset.plus);
   if (minus) {
-    const id = minus.dataset.minus;
+    var id = minus.dataset.minus;
     cart[id]--;
     if (cart[id] <= 0) delete cart[id];
-    saveCart();
-    renderCart();
+    saveCart(); renderCart();
   }
 });
 
-$('#catalogTab').addEventListener('click', () => { renderCatalog(); show('catalog'); });
-$('#cartTab').addEventListener('click', () => { renderCart(); show('cart'); });
-$('#adminTab')?.addEventListener('click', () => { renderAdmin(); show('admin'); });
-$('#categoryBack').addEventListener('click', () => { renderCatalog(); show('catalog'); });
+$('#catalogTab').addEventListener('click', function() { renderCatalog(); show('catalog'); });
+$('#cartTab').addEventListener('click', function() { renderCart(); show('cart'); });
+$('#adminTab').addEventListener('click', function() { renderAdmin(); show('admin'); });
+$('#categoryBack').addEventListener('click', function() { renderCatalog(); show('catalog'); });
 
-$('#checkoutButton').addEventListener('click', async () => {
-  const btn = $('#checkoutButton');
+$('#checkoutButton').addEventListener('click', async function() {
+  var btn = $('#checkoutButton');
   btn.disabled = true;
   try {
     await loadProducts();
     renderCart();
-    if (cartEntries().length) {
-      initCheckout();
-      show('checkout');
-    }
-  } catch { notify('Не удалось обновить каталог.'); }
+    if (cartEntries().length) { initCheckout(); show('checkout'); }
+  } catch (e) { notify('Не удалось обновить каталог.'); }
   finally { btn.disabled = false; }
 });
 
-$('#checkoutBack').addEventListener('click', () => { renderCart(); show('cart'); });
-$('#cancelOrder').addEventListener('click', () => { renderCart(); show('cart'); });
+$('#checkoutBack').addEventListener('click', function() { renderCart(); show('cart'); });
+$('#cancelOrder').addEventListener('click', function() { renderCart(); show('cart'); });
 
-$$('[data-delivery]').forEach(btn => {
-  btn.addEventListener('click', () => {
+$$('[data-delivery]').forEach(function(btn) {
+  btn.addEventListener('click', function() {
     deliveryType = btn.dataset.delivery;
-    $$('[data-delivery]').forEach(b => b.classList.toggle('active', b === btn));
+    $$('[data-delivery]').forEach(function(b) { b.classList.toggle('active', b === btn); });
     $('#pickupBlock').classList.toggle('hidden', deliveryType !== 'pickup');
     $('#deliveryBlock').classList.toggle('hidden', deliveryType !== 'delivery');
     updateSummary();
   });
 });
 
-$('#pickupStations').addEventListener('click', e => {
-  const btn = e.target.closest('[data-pickup]');
+$('#pickupStations').addEventListener('click', function(e) {
+  var btn = e.target.closest('[data-pickup]');
   if (!btn) return;
   pickupStation = btn.dataset.pickup;
-  $$('#pickupStations button').forEach(b => b.classList.toggle('active', b === btn));
+  $$('#pickupStations button').forEach(function(b) { b.classList.toggle('active', b === btn); });
 });
-
-$('#dates').addEventListener('click', e => {
-  const btn = e.target.closest('[data-date]');
+$('#dates').addEventListener('click', function(e) {
+  var btn = e.target.closest('[data-date]');
   if (!btn) return;
   selectedDate = btn.dataset.date;
-  $$('#dates button').forEach(b => b.classList.toggle('active', b === btn));
+  $$('#dates button').forEach(function(b) { b.classList.toggle('active', b === btn); });
 });
-
-$('#times').addEventListener('click', e => {
-  const btn = e.target.closest('[data-time]');
+$('#times').addEventListener('click', function(e) {
+  var btn = e.target.closest('[data-time]');
   if (!btn) return;
   selectedTime = btn.dataset.time;
-  $$('#times button').forEach(b => b.classList.toggle('active', b === btn));
+  $$('#times button').forEach(function(b) { b.classList.toggle('active', b === btn); });
 });
 
-$('#phone').addEventListener('input', e => {
-  e.target.value = formatPhone(e.target.value);
-});
-
+$('#phone').addEventListener('input', function(e) { e.target.value = formatPhone(e.target.value); });
 $('#confirmOrder').addEventListener('click', sendOrder);
-$('#successClose').addEventListener('click', () => { renderCatalog(); show('catalog'); });
+$('#successClose').addEventListener('click', function() { renderCatalog(); show('catalog'); });
 
-/* Admin events */
-$('#adminFilter')?.addEventListener('click', e => {
-  const btn = e.target.closest('[data-admin-filter]');
-  if (!btn) return;
-  adminFilterCategory = btn.dataset.adminFilter;
-  renderAdmin();
+$('#adminFilter').addEventListener('click', function(e) {
+  var btn = e.target.closest('[data-admin-filter]');
+  if (btn) { adminFilterCategory = btn.dataset.adminFilter; renderAdmin(); }
 });
-$('#adminProducts')?.addEventListener('click', e => {
-  const edit = e.target.closest('[data-admin-edit]');
+$('#adminProducts').addEventListener('click', function(e) {
+  var edit = e.target.closest('[data-admin-edit]');
   if (edit) openAdminEdit(Number(edit.dataset.adminEdit));
 });
-$('#adminNewProduct')?.addEventListener('click', () => openAdminEdit(null));
-$('#adminRefresh')?.addEventListener('click', async () => {
-  try { await loadProducts(); renderAdmin(); }
-  catch { notify('Ошибка обновления'); }
+$('#adminNewProduct').addEventListener('click', function() { openAdminEdit(null); });
+$('#adminRefresh').addEventListener('click', async function() {
+  try { await loadProducts(); renderAdmin(); } catch (e) { notify('Ошибка обновления'); }
 });
-$('#adminEditForm')?.addEventListener('submit', saveAdminProduct);
-$('#adminEditClose')?.addEventListener('click', closeAdminEdit);
-$('#adminEditCancel')?.addEventListener('click', closeAdminEdit);
-$('#adminDeleteProduct')?.addEventListener('click', deleteAdminProduct);
+$('#adminEditForm').addEventListener('submit', saveAdminProduct);
+$('#adminEditClose').addEventListener('click', closeAdminEdit);
+$('#adminEditCancel').addEventListener('click', closeAdminEdit);
+$('#adminDeleteProduct').addEventListener('click', deleteAdminProduct);
 
-$('#adminVariantList')?.addEventListener('click', e => {
-  const btn = e.target.closest('[data-admin-edit-variant]');
-  if (!btn) return;
-  const pid = Number($('#adminEditForm').id.value);
-  openVariantEdit(pid, Number(btn.dataset.adminEditVariant));
+$('#adminVariantList').addEventListener('click', function(e) {
+  var btn = e.target.closest('[data-admin-edit-variant]');
+  if (btn) openVariantEdit(Number($('#adminEditForm').id.value), Number(btn.dataset.adminEditVariant));
 });
-$('#adminNewVariant')?.addEventListener('click', () => {
-  const pid = Number($('#adminEditForm').id.value);
+$('#adminNewVariant').addEventListener('click', function() {
+  var pid = Number($('#adminEditForm').id.value);
   if (!pid) return notify('Сначала сохраните товар');
   openVariantEdit(pid, null);
 });
-$('#adminVariantForm')?.addEventListener('submit', saveAdminVariant);
-$('#adminVariantClose')?.addEventListener('click', closeVariantEdit);
-$('#adminVariantCancel')?.addEventListener('click', closeVariantEdit);
-$('#adminDeleteVariant')?.addEventListener('click', deleteAdminVariant);
+$('#adminVariantForm').addEventListener('submit', saveAdminVariant);
+$('#adminVariantClose').addEventListener('click', closeVariantEdit);
+$('#adminVariantCancel').addEventListener('click', closeVariantEdit);
+$('#adminDeleteVariant').addEventListener('click', deleteAdminVariant);
 
 /* ====== BOOT ====== */
 async function boot() {
   try {
-    try { await checkAdmin(); } catch (e) { console.warn('checkAdmin:', e); }
-
+    checkAdmin(); // Не блокируем загрузку каталога
     await loadProducts();
-
-    try {
-      const user = tg?.initDataUnsafe?.user;
-      const el = document.getElementById('greeting');
-      if (user && el) el.textContent = `Здравствуйте, ${user.first_name || ''}`;
-    } catch (e) { console.warn('greeting:', e); }
-
+    
+    var user = tg && tg.initDataUnsafe && tg.initDataUnsafe.user;
+    var greet = document.getElementById('greeting');
+    if (user && greet) greet.textContent = 'Здравствуйте, ' + (user.first_name || '');
+    
     renderCatalog();
     show('catalog');
   } catch (e) {
     console.error('boot failed:', e);
-    const el = document.getElementById('catalogView');
+    var el = document.getElementById('catalogView');
     if (el) {
-      el.innerHTML = `
-        <div class="empty">
-          <p>Не удалось загрузить каталог.</p>
-          <p style="font-size:11px;opacity:.6;word-break:break-all;margin:8px 0">
-            ${escapeHtml(String(e?.message || e))}
-          </p>
-          <button onclick="location.reload()">Повторить</button>
-        </div>`;
+      el.innerHTML = '<div class="empty">' +
+        '<p>Не удалось загрузить каталог.</p>' +
+        '<p style="font-size:11px;opacity:.6;word-break:break-all;margin:8px 0">' + escapeHtml(String(e.message || e)) + '</p>' +
+        '<button onclick="location.reload()">Повторить</button>' +
+        '</div>';
     }
   }
 }
