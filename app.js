@@ -12,6 +12,7 @@ var CATEGORY_NAMES = {
   energy: '⚡ Энергетики',
   liq: '💧 Жидкости',
   pod: '📱 Под-системы',
+  disposable: '📦 Одноразки и комплектующие',
 };
 
 var productsById = new Map();
@@ -36,8 +37,17 @@ var metroStations = [
 ];
 
 var placeholder = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(
-  '<svg xmlns="http://www.w3.org/2000/svg"><rect width="100%" height="100%" fill="#888" opacity=".15"/></svg>'
+  '<svg xmlns="http://www.w3.org/2000/svg" width="200" height="200">' +
+  '<rect width="100%" height="100%" fill="#888" opacity=".15"/>' +
+  '<text x="50%" y="50%" text-anchor="middle" dominant-baseline="middle" ' +
+  'fill="#888" font-size="14" font-family="sans-serif" opacity=".7">нет фото</text>' +
+  '</svg>'
 );
+
+window.__imgFallback = function(img) {
+  img.onerror = null;
+  img.src = placeholder;
+};
 
 function uuid() {
   if (typeof crypto !== 'undefined' && crypto.randomUUID) return crypto.randomUUID();
@@ -169,7 +179,6 @@ async function loadProducts() {
   var response;
   
   try {
-    // Таймаут на случай, если сервер не отвечает
     var controller = new AbortController();
     var timeoutId = setTimeout(function() { controller.abort(); }, 10000);
     
@@ -265,7 +274,7 @@ function renderCatalog() {
 function renderCategory(id) {
   $('#categoryTitle').textContent = CATEGORY_NAMES[id] || id;
   var list = products.filter(function(p) { return p.category === id; });
-  
+
   var html = '';
   for (var i = 0; i < list.length; i++) {
     var p = list[i];
@@ -276,9 +285,9 @@ function renderCategory(id) {
     } else {
       q = p.stock;
     }
-    
+
     html += '<article class="product" data-product="' + p.id + '">' +
-            '<img src="' + imageUrl(p.image) + '" alt="">' +
+            '<img src="' + imageUrl(p.image) + '" alt="" onerror="__imgFallback(this)">' +
             '<b>' + escapeHtml(p.title) + '</b>' +
             '<small>' + escapeHtml(p.desc || '') + '</small>' +
             '<span>' + (q ? 'В наличии: ' + q : 'Нет в наличии') + '</span>' +
@@ -299,7 +308,7 @@ function renderCart() {
   for (var i = 0; i < entries.length; i++) {
     var item = entries[i];
     html += '<div class="cart-item">' +
-            '<img src="' + imageUrl(item.image) + '" alt="">' +
+            '<img src="' + imageUrl(item.image) + '" alt="" onerror="__imgFallback(this)">' +
             '<div>' +
             '<b>' + escapeHtml(item.title) + '</b>' +
             '<small>' + money(item.price) + ' × ' + item.qty + '</small>' +
@@ -524,7 +533,7 @@ function renderAdmin() {
   for (var i = 0; i < list.length; i++) {
     var p = list[i];
     html += '<div class="admin-product" data-admin-product="' + p.id + '">' +
-            '<img src="' + imageUrl(p.image) + '" alt="">' +
+            '<img src="' + imageUrl(p.image) + '" alt="" onerror="__imgFallback(this)">' +
             '<div class="admin-product-info">' +
             '<b>' + escapeHtml(p.title) + '</b>' +
             '<small>' + escapeHtml(p.category) + ' | Остаток: ' + p.stock + (p.variants ? ' | Вариантов: ' + p.variants.length : '') + '</small>' +
