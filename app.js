@@ -49,6 +49,7 @@ window.__imgFallback = function(img) {
   img.src = placeholder;
 };
 
+// ============ UTILS ============
 function uuid() {
   if (typeof crypto !== 'undefined' && crypto.randomUUID) return crypto.randomUUID();
   return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, function(c) {
@@ -69,13 +70,23 @@ function withInit(url) {
   return url + sep + 'init_data=' + encodeURIComponent(tg.initData);
 }
 
-function money(v) { return Number(v || 0).toLocaleString('ru-RU') + ' ₽'; }
+function isSameOrigin() {
+  try { return location.origin === new URL(API).origin; }
+  catch (e) { return false; }
+}
 
 function imageUrl(v) {
   if (!v) return placeholder;
   if (/^https?:\/\//i.test(v)) return v;
-  return '/' + String(v).replace(/^\/+/, '');
+  var path = String(v).replace(/^\/+/, '');
+  // Если страница открыта не с URL воркера — грузим с воркера
+  if (!isSameOrigin()) {
+    return API.replace(/\/+$/, '') + '/' + path;
+  }
+  return '/' + path;
 }
+
+function money(v) { return Number(v || 0).toLocaleString('ru-RU') + ' ₽'; }
 
 function escapeHtml(v) {
   return String(v == null ? '' : v).replace(/[&<>"']/g, function(c) {
@@ -95,6 +106,43 @@ function confirmDialog(msg) {
   });
 }
 
+// ============ API FETCH ============
+// Единый фетч с таймаутом, CORS-режимом и понятной ошибкой.
+// Для GET init_data добавляется в URL (для worker-а это fallback),
+// для POST/PUT init_data идёт в Authorization-заголовке.
+async function apiFetch(path, options) {
+  options = options || {};
+  var method = String(options.method || 'GET').toUpperCase();
+  var base = API.replace(/\/+$/, '');
+  var url = method === 'GET'
+    ? withInit(base + path)
+    : base + path;
+
+  var controller = new AbortController();
+  var timeout = setTimeout(function() { controller.abort(); }, 15000);
+
+  try {
+    return await fetch(url, Object.assign({}, options, {
+      cache: 'no-store',
+      mode: 'cors',
+      credentials: 'omit',
+      signal: controller.signal,
+    }));
+  } catch (e) {
+    if (e && e.name === 'AbortError') {
+      var te = new Error('timeout 15s: ' + url);
+      te.isTimeout = true;
+      throw te;
+    }
+    var ne = new Error((e && e.message || e) + ': ' + url);
+    ne.original = e;
+    throw ne;
+  } finally {
+    clearTimeout(timeout);
+  }
+}
+
+// ============ CART ============
 function loadCart() {
   try {
     var v = JSON.parse(localStorage.getItem(CART_KEY));
@@ -174,28 +222,18 @@ function updateBadge() {
   if (el) el.textContent = count ? String(count) : '';
 }
 
+// ============ LOAD PRODUCTS ============
 async function loadProducts() {
-  var url = withInit(API + '/products');
-  var response;
-  
-  try {
-    var controller = new AbortController();
-    var timeoutId = setTimeout(function() { controller.abort(); }, 10000);
-    
-    response = await fetch(url, { cache: 'no-store', signal: controller.signal });
-    clearTimeout(timeoutId);
-  } catch (e) {
-    throw new Error('network_error [' + e.message + '] — проверьте CORS на worker');
-  }
+  var response = await apiFetch('/products');
 
   if (!response.ok) {
     var body = '';
     try { body = await response.text(); } catch (e) {}
-    throw new Error('products_' + response.status + ' ' + body.slice(0, 100));
+    throw new Error('products_' + response.status + ' ' + body.slice(0, 200));
   }
 
   var data = await response.json();
-  if (!Array.isArray(data)) throw new Error('invalid_products');
+  if (!Array.isArray(data)) throw new Error('invalid_products: ' + JSON.stringify(data).slice(0, 200));
 
   products = data.map(function(p) {
     return {
@@ -231,6 +269,7 @@ async function loadProducts() {
   updateBadge();
 }
 
+// ============ ADMIN CHECK ============
 async function checkAdmin() {
   var tab = document.getElementById('adminTab');
   if (!tab) return;
@@ -240,7 +279,7 @@ async function checkAdmin() {
     return;
   }
   try {
-    var r = await fetch(withInit(API + '/me'));
+    var r = await apiFetch('/me');
     if (r.ok) {
       var d = await r.json();
       isAdmin = d.isAdmin === true;
@@ -252,6 +291,7 @@ async function checkAdmin() {
   tab.classList.toggle('hidden', !isAdmin);
 }
 
+// ============ RENDER ============
 function renderCatalog() {
   var groups = {};
   for (var i = 0; i < products.length; i++) {
@@ -353,7 +393,10 @@ function openDetail(id) {
   $('#detailTitle').textContent = currentProduct.title;
   $('#detailPrice').textContent = money(currentProduct.price);
   $('#detailDescription').textContent = currentProduct.fullDesc || currentProduct.desc || '';
-  $('#detailImage').src = imageUrl(currentProduct.image);
+
+  var img = $('#detailImage');
+  img.onerror = function() { this.onerror = null; this.src = placeholder; };
+  img.src = imageUrl(currentProduct.image);
 
   var list = variants(currentProduct);
   var html = '';
@@ -466,7 +509,7 @@ async function sendOrder() {
   button.textContent = 'Отправка…';
 
   try {
-    var response = await fetch(API + '/order', {
+    var response = await apiFetch('/order', {
       method: 'POST',
       headers: authHeaders(),
       body: JSON.stringify({
@@ -505,15 +548,15 @@ async function sendOrder() {
     $('#successNumber').textContent = result.orderNumber;
     show('success');
   } catch (e) {
-    console.error(e);
-    notify('Ошибка соединения с сервером.');
+    console.error('sendOrder:', e);
+    notify('Ошибка соединения: ' + (e.message || e));
   } finally {
     button.disabled = false;
     button.textContent = 'Подтвердить заказ';
   }
 }
 
-/* ====== ADMIN ====== */
+// ============ ADMIN UI ============
 function renderAdmin() {
   var cats = [];
   for (var i = 0; i < products.length; i++) {
@@ -640,7 +683,11 @@ async function saveAdminProduct(event) {
   var btn = form.querySelector('button[type="submit"]');
   btn.disabled = true;
   try {
-    var r = await fetch(API + '/admin/product', { method: 'POST', headers: authHeaders(), body: JSON.stringify(payload) });
+    var r = await apiFetch('/admin/product', {
+      method: 'POST',
+      headers: authHeaders(),
+      body: JSON.stringify(payload)
+    });
     var res = await r.json();
     if (!res.ok) return notify(res.error || 'Ошибка сохранения');
     await loadProducts();
@@ -648,7 +695,7 @@ async function saveAdminProduct(event) {
     renderAdmin();
     notify('Сохранено');
   } catch (e) {
-    notify('Ошибка соединения');
+    notify('Ошибка соединения: ' + (e.message || e));
   } finally {
     btn.disabled = false;
   }
@@ -659,14 +706,18 @@ async function deleteAdminProduct() {
   if (!id) return;
   if (!await confirmDialog('Удалить товар и все его варианты?')) return;
   try {
-    var r = await fetch(API + '/admin/product', { method: 'POST', headers: authHeaders(), body: JSON.stringify({ action: 'delete', id: id }) });
+    var r = await apiFetch('/admin/product', {
+      method: 'POST',
+      headers: authHeaders(),
+      body: JSON.stringify({ action: 'delete', id: id })
+    });
     var res = await r.json();
     if (!res.ok) return notify(res.error || 'Ошибка удаления');
     await loadProducts();
     closeAdminEdit();
     renderAdmin();
   } catch (e) {
-    notify('Ошибка соединения');
+    notify('Ошибка соединения: ' + (e.message || e));
   }
 }
 
@@ -686,7 +737,11 @@ async function saveAdminVariant(event) {
   var btn = form.querySelector('button[type="submit"]');
   btn.disabled = true;
   try {
-    var r = await fetch(API + '/admin/variant', { method: 'POST', headers: authHeaders(), body: JSON.stringify(payload) });
+    var r = await apiFetch('/admin/variant', {
+      method: 'POST',
+      headers: authHeaders(),
+      body: JSON.stringify(payload)
+    });
     var res = await r.json();
     if (!res.ok) return notify(res.error || 'Ошибка сохранения');
     await loadProducts();
@@ -694,7 +749,7 @@ async function saveAdminVariant(event) {
     openAdminEdit(payload.productId);
     renderAdmin();
   } catch (e) {
-    notify('Ошибка соединения');
+    notify('Ошибка соединения: ' + (e.message || e));
   } finally {
     btn.disabled = false;
   }
@@ -707,7 +762,11 @@ async function deleteAdminVariant() {
   if (!id) return;
   if (!await confirmDialog('Удалить вариант?')) return;
   try {
-    var r = await fetch(API + '/admin/variant', { method: 'POST', headers: authHeaders(), body: JSON.stringify({ action: 'delete', id: id }) });
+    var r = await apiFetch('/admin/variant', {
+      method: 'POST',
+      headers: authHeaders(),
+      body: JSON.stringify({ action: 'delete', id: id })
+    });
     var res = await r.json();
     if (!res.ok) return notify(res.error || 'Ошибка удаления');
     await loadProducts();
@@ -715,11 +774,11 @@ async function deleteAdminVariant() {
     openAdminEdit(productId);
     renderAdmin();
   } catch (e) {
-    notify('Ошибка соединения');
+    notify('Ошибка соединения: ' + (e.message || e));
   }
 }
 
-/* ====== EVENTS ====== */
+// ============ EVENTS ============
 $('#catalogView').addEventListener('click', function(e) {
   var btn = e.target.closest('[data-category]');
   if (btn) { renderCategory(btn.dataset.category); show('category'); }
@@ -773,7 +832,7 @@ $('#checkoutButton').addEventListener('click', async function() {
     await loadProducts();
     renderCart();
     if (cartEntries().length) { initCheckout(); show('checkout'); }
-  } catch (e) { notify('Не удалось обновить каталог.'); }
+  } catch (e) { notify('Не удалось обновить каталог: ' + (e.message || e)); }
   finally { btn.disabled = false; }
 });
 
@@ -823,7 +882,7 @@ $('#adminProducts').addEventListener('click', function(e) {
 });
 $('#adminNewProduct').addEventListener('click', function() { openAdminEdit(null); });
 $('#adminRefresh').addEventListener('click', async function() {
-  try { await loadProducts(); renderAdmin(); } catch (e) { notify('Ошибка обновления'); }
+  try { await loadProducts(); renderAdmin(); } catch (e) { notify('Ошибка обновления: ' + (e.message || e)); }
 });
 $('#adminEditForm').addEventListener('submit', saveAdminProduct);
 $('#adminEditClose').addEventListener('click', closeAdminEdit);
@@ -844,16 +903,30 @@ $('#adminVariantClose').addEventListener('click', closeVariantEdit);
 $('#adminVariantCancel').addEventListener('click', closeVariantEdit);
 $('#adminDeleteVariant').addEventListener('click', deleteAdminVariant);
 
-/* ====== BOOT ====== */
+// ============ DIAGNOSTIC ============
+window.__pingCheck = async function() {
+  try {
+    var r = await fetch(API.replace(/\/+$/, '') + '/ping', {
+      cache: 'no-store',
+      mode: 'cors',
+    });
+    var text = await r.text();
+    notify('ping ' + r.status + '\n' + text.slice(0, 500));
+  } catch (e) {
+    notify('ping error: ' + (e.message || e));
+  }
+};
+
+// ============ BOOT ============
 async function boot() {
   try {
-    checkAdmin(); // Не блокируем загрузку каталога
+    checkAdmin();
     await loadProducts();
-    
+
     var user = tg && tg.initDataUnsafe && tg.initDataUnsafe.user;
     var greet = document.getElementById('greeting');
     if (user && greet) greet.textContent = 'Здравствуйте, ' + (user.first_name || '');
-    
+
     renderCatalog();
     show('catalog');
   } catch (e) {
@@ -862,8 +935,14 @@ async function boot() {
     if (el) {
       el.innerHTML = '<div class="empty">' +
         '<p>Не удалось загрузить каталог.</p>' +
-        '<p style="font-size:11px;opacity:.6;word-break:break-all;margin:8px 0">' + escapeHtml(String(e.message || e)) + '</p>' +
+        '<p style="font-size:11px;opacity:.6;word-break:break-all;margin:8px 0;text-align:left">' +
+        'API: ' + escapeHtml(API) + '<br>' +
+        'Origin: ' + escapeHtml(location.origin) + '<br>' +
+        'Same-origin: ' + (isSameOrigin() ? 'yes' : 'no') + '<br>' +
+        'Error: ' + escapeHtml(String(e.message || e)) +
+        '</p>' +
         '<button onclick="location.reload()">Повторить</button>' +
+        '<button onclick="__pingCheck()" style="margin-top:8px">Проверить /ping</button>' +
         '</div>';
     }
   }
